@@ -248,7 +248,7 @@ npx serve -l 8137 .
 | E（编辑者侧 11 项） | 普通版默认 `mode=edit`；上传 2 张照片、改粉色主题 / 楷体 / 祝福 / 收礼对象；选内置旋律「壁炉圆舞」→ `bgm=waltz` 且 `bgmPlaying=true`，点按钮可暂停；纯享链接含 `mode=view`、`ph=`、`bgm=waltz` 且不超过 4.6 万字符（2 张照片实测 **11,758 字符**）；编辑版链接包含 `bgm=waltz` 但不含 `mode`/`ph`；弹层注明含内置旋律「壁炉圆舞」；弹层仍写明照片音乐不同步；全程无 JS 报错 | ✅ 11 / 11 |
 | C（客户侧 21 项） | 新会话打开纯享链接即还原主题、祝福、收礼对象、字体、2 张照片与 `bgm=waltz`；触碰前 `bgmPlaying=false` 但右下角音符按钮可见；顶栏 / 设置 / 分享 / 存图 / 音乐 / 手势 / 提示条 / 面板全部不可见，只保留圣诞树、祝福、聚散按钮与音符；点按钮散开的同时内置旋律自动响起（标签变「暂停音乐」），点音符可暂停且不改变树的聚散状态，再点继续；空格聚合、拖拽旋转；`G / 2 / H / S / Esc` 全部无效；强行 `click()` 分享按钮、给面板加 `open` 类仍被拦截；刷新后再次完整还原；不写客户 `localStorage['aurora.config']`；移动端 390×844 无横向溢出、无顶栏、音符按钮在视口内且不与聚散按钮重叠；全程 0 报错 | ✅ 21 / 21 |
 
-关键实测：纯享链接 2 张照片时 11,758 字符（本地）/ 约 11,770 字符（线上域名），单张压缩约 5.5–5.8 千字符，6 张约 3.3 万字符，预算 46,000；内置旋律只增加约 16 字符。客户桌面端与移动端截图见 `screenshots/26…30-pure-*.png`（分享弹层、桌面星云、移动端树与照片挂饰、带「暂停音乐」音符的星云）。**部署后已用 `BASE_URL=https://daylightchristmas.github.io/aurora-noel/` 在线上复跑同一脚本**（结果见提交说明与第 9 节）。
+关键实测：纯享链接 2 张照片时 11,758 字符（本地）/ 约 11,770 字符（线上域名），单张压缩约 5.5–5.8 千字符，6 张约 3.3 万字符，预算 46,000；内置旋律只增加约 16 字符。客户桌面端与移动端截图见 `screenshots/26…30-pure-*.png`（分享弹层、桌面星云、移动端树与照片挂饰、带「暂停音乐」音符的星云）。**部署后已用 `BASE_URL=https://daylightchristmas.github.io/aurora-noel/` 在线上复跑同一脚本：32 / 32 通过**（线上纯享链接 2 张照片 + 内置旋律长 **11,774 字符**；客户打开时音频上下文不提前创建，点「让粒子散开」后自动响起，移动端音符按钮 92×40 px 位于右下角不与聚散按钮重叠）。
 
 ---
 
@@ -281,7 +281,7 @@ npx serve -l 8137 .
 
 | 项 | 值 |
 | --- | --- |
-| 线上地址 | <https://daylightchristmas.github.io/aurora-noel/> |
+| 线上地址 | <https://daylightchristmas.github.io/aurora-noel/>（2026-12-24 更新内置旋律后已重新构建，提交 `67753da`） |
 | 仓库 | <https://github.com/daylightchristmas/aurora-noel>（Public，位于 GitHub 组织 `daylightchristmas` 下） |
 | 账号 | 个人账号 `mingcung`（经设备码登录授权 GitHub CLI）＋组织 `daylightchristmas`（免费计划，2026-12-24 创建并转入仓库） |
 | 旧地址 | `https://mingcung.github.io/aurora-noel/` 迁移后返回 404（GitHub Pages 不自动跳转）；上线前未对外发过，不影响使用 |
