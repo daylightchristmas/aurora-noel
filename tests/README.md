@@ -3,7 +3,7 @@
 本目录有两个基于 Playwright 的验收脚本：
 
 - `e2e.js`：主流程端到端验收，覆盖桌面端、手势、移动端仿真、资源失败降级共 51 项断言，生成 `screenshots/01…25` 截图；
-- `pure-view.test.js`：纯享版链接（`mode=view`）专项验收，覆盖编辑者生成链接、客户打开只见树与祝福、编辑入口全部失效等 22 项断言，生成 `screenshots/26…29-pure-*.png`。
+- `pure-view.test.js`：纯享版链接（`mode=view`）专项验收，覆盖编辑者生成链接（含选择内置旋律）、客户打开只见树、祝福与照片、内置旋律首次触碰自动播放 / 右下角音符开关、编辑入口全部失效等 32 项断言，生成 `screenshots/26…30-pure-*.png`。
 
 ## 运行前提
 
@@ -38,7 +38,7 @@ BASE_URL="https://daylightchristmas.github.io/aurora-noel/" OUT_DIR="../screensh
 CHROME_PATH="/path/to/chrome" BASE_URL="http://127.0.0.1:8137/index.html" node e2e.js
 ```
 
-`e2e.js` 运行约 3–6 分钟、`pure-view.test.js` 约 2–3 分钟（无头软件渲染较慢）。测试会写入 `screenshots/` 截图，并更新 `tests/e2e-last-run.json`（`pure-view.test.js` 只输出到终端与截图）。
+`e2e.js` 运行约 3–6 分钟、`pure-view.test.js` 约 2–3 分钟（无头软件渲染较慢）。测试会写入 `screenshots/` 截图，并更新 `tests/e2e-last-run.json`；`pure-view.test.js` 可把输出重定向到 `tests/pure-view.last-run.txt` 留档。两套脚本均会创建 Web Audio 播放内置旋律（无头环境静音，只校验状态，不校验实际出声）。
 
 ## 覆盖范围
 
@@ -48,7 +48,7 @@ CHROME_PATH="/path/to/chrome" BASE_URL="http://127.0.0.1:8137/index.html" node e
 | B 手势 | 合成 21 点关键点的分类器单测（open / fist / none）、假摄像头 + 本地 MediaPipe 模型加载与检测循环、关闭释放、权限拒绝降级、降级后按钮仍可控制 |
 | C 移动端 | 390×844 DPR3 触控仿真：粒子降档与 DPR 封顶、单指旋转、双指缩放、按钮散开、底部抽屉、遮罩、切主题与改字、无横向溢出；360×640 小屏布局 |
 | D 资源失败 | 拦截 `three.module.js` 验证错误提示与重试恢复 |
-| 纯享链接（`pure-view.test.js`） | 编辑者侧 8 项：纯享链接带 `mode=view` 与 `ph`、长度 ≤ 4.6 万字符、编辑版链接保持原格式、弹层说明；客户侧 14 项：新会话还原主题/祝福/字体/照片、全部编辑 UI 与快捷键失效、强行点击/加类也被拦截、按钮/空格/拖拽互动正常、刷新再还原、不写客户 `localStorage`、移动端布局、0 报错 |
+| 纯享链接（`pure-view.test.js`） | 编辑者侧 11 项：纯享链接带 `mode=view`、`ph`、`bgm=waltz`、长度 ≤ 4.6 万字符，选内置旋律可试听 / 暂停，编辑版链接带 `bgm` 但不带 `mode`/`ph`，弹层注明含内置旋律且写明照片音乐不同步；客户侧 21 项：新会话还原主题/祝福/字体/照片/内置旋律，触碰前不自动出声但音符按钮可见，全部编辑 UI 与快捷键失效，强行点击/加类也被拦截，点聚散按钮同时响起音乐、右下角音符可暂停/继续且不影响树的状态，空格/拖拽互动正常，刷新再还原，不写客户 `localStorage`，移动端无溢出且音符不与聚散按钮重叠，0 报错 |
 
 ## 未自动化 / 待实机验证
 

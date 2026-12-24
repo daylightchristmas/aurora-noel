@@ -1,25 +1,35 @@
 PASS  E1 普通版默认不是纯享模式  — {"pure":false,"mode":"edit"}
 PASS  E2 编辑者上传 2 张照片
-PASS  E3 纯享链接带 mode=view 且含 2 张照片  — len=11748
-PASS  E4 纯享链接还原定制内容（主题/祝福/字体/收件人）  — 含 2 张照片挂饰（已压缩进链接） · 链接 11,748 字符
-PASS  E5 编辑版链接不带 mode/ph（保持原行为）  — editLen=229
+PASS  E9 编辑者选择内置旋律「壁炉圆舞」并可试听  — {"bgm":"waltz","playing":true}
+PASS  E10 再点内置旋律按钮可暂停试听
+PASS  E3 纯享链接带 mode=view 且含 2 张照片  — len=11758
+PASS  E4 纯享链接还原定制内容（主题/祝福/字体/收件人）  — 含内置旋律「壁炉圆舞」 · 含 2 张照片挂饰（已压缩进链接） · 链接 11,758 字符
+PASS  E5 编辑版链接不带 mode/ph（保持原行为）  — editLen=239
 PASS  E6 弹层仍明确说明照片/音乐不同步
-PASS  E7 纯享链接长度在预算内  — 11748 chars
-PURE_URL_LEN 11748
+PASS  E7 纯享链接长度在预算内  — 11758 chars
+PASS  E11 纯享链接携带内置旋律 id（bgm=waltz）  — v=1&theme=rose&l1=%E5%9C%A3%E8%AF%9E%E5%BF%AB%E4%B9%90%EF%BC%8C%E9%98%BF%E8%81%AA&l2=%E9%83%BD%E6%9C%89%E6%9E%81%E5%85%8
+PASS  E12 弹层注明纯享版含内置旋律「壁炉圆舞」  — 含内置旋律「壁炉圆舞」 · 含 2 张照片挂饰（已压缩进链接） · 链接 11,758 字符
+PASS  E13 编辑版链接同样携带 bgm=waltz，但不带 mode/ph
+PURE_URL_LEN 11758
 PASS  C1 纯享模式识别 + 内容还原  — {"theme":"rose","line1":"圣诞快乐，阿聪","to":"Elena","font":"kai","photos":2}
 PASS  C2 纯享链接里的 2 张照片已挂上树
+PASS  C15 纯享模式还原内置旋律且未触碰前不自动出声（避免被浏览器拦截）  — {"bgm":"waltz","playing":false,"hidden":false,"label":"开启音乐","shown":true}
 PASS  C3 顶栏/设置/分享/存图/手势/提示条全部隐藏  — {"topbar":"hidden","hint":"hidden","gesture":"hidden","panel":"hidden","shareBtn":"hidden","saveBtn":"hidden","musicBtn":"hidden","settingsBtn":"hidden","scatter":"visible","greet":"visible","toast":"visible"}
 PASS  C4 保留圣诞树、祝福与底部聚散按钮
 PASS  C5 客户可点击按钮让粒子散开
+PASS  C16 客户首次触碰画面后内置旋律自动响起  — {"playing":true,"label":"暂停音乐","cls":"pure-music playing"}
+PASS  C17 点击右下角音符可暂停音乐且不影响树的散开状态  — {"playing":false,"label":"开启音乐","scatterTarget":1}
+PASS  C18 再次点击音符可继续播放
 PASS  C6 空格键可让粒子聚合回树
-PASS  C7 客户可拖拽旋转视角  — theta 0.2325 → -0.7728
-PASS  C8 G/2/H/S/Esc 在纯享模式下全部无效  — {"theme":"rose","panelOpen":false,"hashLen":11716,"modalHidden":true,"gestureOn":false,"bodyClass":"pure"}
-PASS  C9 纯享模式保留 hash（不清理地址栏，可刷新还原）  — hashLen=11716
+PASS  C7 客户可拖拽旋转视角  — theta 0.2774 → -0.7279
+PASS  C8 G/2/H/S/Esc 在纯享模式下全部无效  — {"theme":"rose","panelOpen":false,"hashLen":11726,"modalHidden":true,"gestureOn":false,"bodyClass":"pure"}
+PASS  C9 纯享模式保留 hash（不清理地址栏，可刷新还原）  — hashLen=11726
 PASS  C10 即使强行触发分享/面板也被纯享样式与逻辑拦截  — {"shareModalHidden":true,"panelDisplay":"none"}
 PASS  C11 刷新/重新打开纯享链接仍完整还原  — {"pure":true,"theme":"rose","photos":2}
 PASS  C12 纯享模式不改写客户本机配置  — null
 PASS  C13 移动端纯享：无顶栏、无溢出、按钮可见、文字还原  — {"pure":true,"sw":390,"iw":390,"topbar":"none","scatter":"flex","greet":"圣诞快乐，阿聪"}
+PASS  C19 移动端纯享也显示音符按钮且不与散开按钮重叠  — {"bgm":"waltz","shown":true,"overlap":false,"inView":true,"rect":[286,786,92,40]}
 PASS  C14 纯享页面全程无 JS 报错
 PASS  E8 编辑页面全程无 JS 报错
 
-SUMMARY 22/22 passed
+SUMMARY 32/32 passed

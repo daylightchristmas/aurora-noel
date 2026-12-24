@@ -3,11 +3,13 @@
 
 import {
   THEMES, THEME_ORDER, FONTS, FONT_ORDER, COLOR_PRESETS, DEFAULT_CONFIG,
+  BGM_TRACKS, BGM_ORDER,
   MAX_PHOTOS, MAX_LEN,
   sanitizeConfig, encodeShareConfig, decodeSharePayload, hexToRgba, normalizeHex, clamp,
 } from './config.js';
 import { AuroraStage } from './stage.js';
 import { GestureController } from './gestures.js';
+import { ChimePlayer } from './chimes.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,6 +22,8 @@ let music = null; // { name, blob, url }
 let gesture = null;
 let gestureOn = false;
 let audio = null;
+let chime = null; // ChimePlayer：现场合成内置旋律（按需创建，首次播放必须在用户手势里）
+let activePlay = null; // 'file'（本机上传的音频）| 'bgm'（内置旋律）| null
 let volume = 0.6;
 let toastTimer = 0;
 let saveTimer = 0;
@@ -50,6 +54,7 @@ function getAudio() {
   audio.volume = volume;
 
   audio.addEventListener('play', () => {
+    activePlay = 'file';
     $('musicState').textContent = '正在播放';
     $('btnMusicPlay').textContent = '❚❚';
     $('btnMusicPlay').setAttribute('aria-label', '暂停背景音乐');
@@ -292,6 +297,8 @@ async function openShare() {
   pureIncludedCount = pure.included;
   $('pureUrl').value = pure.url;
   const pureMeta = [];
+  const bgmTrack = BGM_TRACKS[config.bgm];
+  pureMeta.push(bgmTrack ? `含内置旋律「${bgmTrack.name}」` : '不含背景音乐');
   pureMeta.push(pure.included ? `含 ${pure.included} 张照片挂饰（已压缩进链接）` : '未含照片挂饰');
   pureMeta.push(`链接 ${pure.url.length.toLocaleString('en-US')} 字符`);
   if (pure.dropped) pureMeta.push(`有 ${pure.dropped} 张照片因链接过长未写入，建议减少照片后重新生成`);
@@ -306,6 +313,7 @@ async function openShare() {
   chips.push(`字体 · ${font.name}`);
   chips.push(`字号 · ${config.fontSize} px`);
   chips.push(`颜色 · ${config.color.toUpperCase()}`);
+  chips.push(bgmTrack ? `背景音乐 · 内置「${bgmTrack.name}」` : '背景音乐 · 无');
 
   const wrap = $('shareChips');
   wrap.innerHTML = '';
@@ -741,16 +749,200 @@ async function removePhoto(index) {
   showToast('已移除照片挂饰');
 }
 
-// ------------------------------------------------------------------ 背景音乐
+// ------------------------------------------------------------------ 背景音乐（内置旋律 + 本机文件）
+
+function getChime() {
+  if (!chime) {
+    chime = new ChimePlayer({
+      volume,
+      onStateChange: () => { syncBgmUI(); updateMusicButton(); updatePureMusicBtn(); },
+      onError: (err) => console.warn('[chime]', err),
+    });
+  }
+  return chime;
+}
+
+function bgmIsPlaying() {
+  return !!(chime && chime.playing && activePlay === 'bgm');
+}
 
 function updateMusicButton() {
   const btn = $('btnMusic');
   if (!btn) return;
-  const playing = !!(music && audio && !audio.paused);
-  btn.classList.toggle('playing', playing);
+  const filePlaying = !!(music && audio && !audio.paused);
+  btn.classList.toggle('playing', filePlaying || bgmIsPlaying());
+}
+
+function buildBgmChips() {
+  const wrap = $('bgmChips');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  const items = [{ id: '', name: '无音乐', desc: '不带声音' }]
+    .concat(BGM_ORDER.map((id) => BGM_TRACKS[id]).filter(Boolean));
+  items.forEach((t) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bgm-chip';
+    b.dataset.bgm = t.id;
+    b.setAttribute('aria-pressed', 'false');
+    const strong = document.createElement('strong');
+    strong.textContent = t.name;
+    b.appendChild(strong);
+    const small = document.createElement('small');
+    small.textContent = t.desc || t.en || '';
+    b.appendChild(small);
+    b.addEventListener('click', () => selectBgm(t.id));
+    wrap.appendChild(b);
+  });
+  syncBgmUI();
+}
+
+function syncBgmUI() {
+  const wrap = $('bgmChips');
+  if (wrap) {
+    wrap.querySelectorAll('.bgm-chip').forEach((b) => {
+      const on = b.dataset.bgm === (config.bgm || '');
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  const track = BGM_TRACKS[config.bgm];
+  const row = $('bgmRow');
+  if (row) row.hidden = !track;
+  const nameEl = $('bgmName');
+  if (!nameEl || !row || !track) return;
+  const playing = bgmIsPlaying();
+  nameEl.textContent = `${track.name} · ${track.en}`;
+  const stEl = $('bgmState');
+  if (stEl) stEl.textContent = playing ? '正在播放 · 再点暂停' : '点击试听 · 会随纯享链接带走';
+  const pb = $('btnBgmPlay');
+  if (pb) {
+    pb.textContent = playing ? '❚❚' : '▶';
+    pb.setAttribute('aria-label', playing ? '暂停内置旋律' : '试听内置旋律');
+  }
+}
+
+async function playBgmPreview() {
+  if (!config.bgm || pureMode) return;
+  const c = getChime();
+  activePlay = 'bgm';
+  if (audio && !audio.paused) audio.pause();
+  try {
+    await c.play(config.bgm);
+  } catch (err) {
+    console.warn('[bgm]', err);
+    showToast('无法播放内置旋律：当前浏览器不支持 Web Audio');
+  }
+  syncBgmUI();
+  updateMusicButton();
+}
+
+async function toggleBgmPreview() {
+  if (pureMode) return;
+  if (!config.bgm) {
+    showToast('先在「纯享链接内置旋律」里选一首');
+    return;
+  }
+  if (bgmIsPlaying()) {
+    if (chime) chime.pause();
+    syncBgmUI();
+    updateMusicButton();
+    return;
+  }
+  await playBgmPreview();
+}
+
+function selectBgm(id) {
+  if (pureMode) return;
+  if (id && !BGM_TRACKS[id]) id = '';
+  if (config.bgm === id) {
+    if (id) toggleBgmPreview(); // 再点已选中的曲目：试听 / 暂停
+    return;
+  }
+  config.bgm = id;
+  saveConfig();
+  if (!id) {
+    if (chime && chime.playing) chime.pause();
+    syncBgmUI();
+    updateMusicButton();
+    return;
+  }
+  syncBgmUI();
+  playBgmPreview();
+}
+
+// 纯享模式：右下角音符按钮 + 首次触碰自动响起
+let pureMusicAutoBound = false;
+
+function updatePureMusicBtn() {
+  if (!pureMode) return;
+  const btn = $('pureMusic');
+  if (!btn) return;
+  const track = BGM_TRACKS[config.bgm];
+  btn.hidden = !track;
+  if (!track) return;
+  const on = bgmIsPlaying();
+  btn.classList.toggle('playing', on);
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.setAttribute('aria-label', on ? '暂停背景音乐' : '开启背景音乐');
+  btn.title = on ? '暂停背景音乐' : '开启背景音乐';
+  const label = $('pureMusicLabel');
+  if (label) label.textContent = on ? '暂停音乐' : '开启音乐';
+}
+
+function removePureMusicAuto() {
+  if (!pureMusicAutoBound) return;
+  pureMusicAutoBound = false;
+  window.removeEventListener('pointerdown', onPureFirstTouch, true);
+  window.removeEventListener('keydown', onPureFirstTouch, true);
+}
+
+function startPureMusic() {
+  if (!pureMode || !config.bgm) return;
+  removePureMusicAuto();
+  const c = getChime();
+  activePlay = 'bgm';
+  c.play(config.bgm).then(() => updatePureMusicBtn()).catch((err) => console.warn('[bgm]', err));
+  updatePureMusicBtn();
+}
+
+function onPureFirstTouch(ev) {
+  // 点在音符按钮上时交给按钮的 click 处理，避免“刚开就关”
+  if (ev && ev.target && ev.target.closest && ev.target.closest('#pureMusic')) return;
+  if (!config.bgm) { removePureMusicAuto(); return; }
+  startPureMusic();
+}
+
+function togglePureMusic() {
+  if (!pureMode || !config.bgm) return;
+  removePureMusicAuto();
+  const c = getChime();
+  if (bgmIsPlaying()) {
+    c.pause();
+  } else {
+    activePlay = 'bgm';
+    c.play(config.bgm).catch((err) => console.warn('[bgm]', err));
+  }
+  updatePureMusicBtn();
+}
+
+function setupPureMusic() {
+  if (!pureMode) return;
+  const btn = $('pureMusic');
+  if (!btn) return;
+  if (!BGM_TRACKS[config.bgm]) { btn.hidden = true; return; }
+  btn.hidden = false;
+  btn.addEventListener('click', (e) => { e.stopPropagation(); togglePureMusic(); });
+  if (!pureMusicAutoBound) {
+    pureMusicAutoBound = true;
+    window.addEventListener('pointerdown', onPureFirstTouch, true);
+    window.addEventListener('keydown', onPureFirstTouch, true);
+  }
+  updatePureMusicBtn();
 }
 
 function setMusic(blob, name, { persist = true } = {}) {
+  if (chime && chime.playing) chime.pause();
   const a = getAudio();
   a.pause();
   if (music && music.url) URL.revokeObjectURL(music.url);
@@ -765,7 +957,7 @@ function setMusic(blob, name, { persist = true } = {}) {
   $('musicName').textContent = music.name;
   $('musicState').textContent = '已就绪 · 点击播放';
   $('btnMusicPlay').textContent = '▶';
-  $('btnMusic').classList.remove('playing');
+  updateMusicButton();
 
   if (persist) {
     idbSet('music', { name: music.name, blob }).catch(() => {
@@ -786,17 +978,28 @@ async function onMusicFile(file) {
     return;
   }
   setMusic(file, file.name, { persist: true });
-  showToast('已添加背景音乐 · 点击播放按钮或右上角音乐图标播放');
+  showToast('已添加背景音乐 · 仅本机播放，纯享链接使用内置旋律');
 }
 
 async function toggleMusic() {
-  if (!music) {
-    openPanel('sec-music');
-    showToast('还没有背景音乐，请先上传一个音频文件');
+  if (pureMode) return;
+  if (music && audio && !audio.paused) {
+    audio.pause();
+    updateMusicButton();
     return;
   }
-  const a = getAudio();
-  if (a.paused) {
+  if (bgmIsPlaying()) {
+    if (chime) chime.pause();
+    updateMusicButton();
+    return;
+  }
+  // 之前播的是内置旋律 → 继续播它；否则优先本机上传的文件
+  if (activePlay === 'bgm' && config.bgm) {
+    await playBgmPreview();
+    return;
+  }
+  if (music) {
+    const a = getAudio();
     try {
       await a.play();
     } catch (err) {
@@ -804,10 +1007,15 @@ async function toggleMusic() {
         ? '浏览器阻止了播放，请再点一次播放按钮'
         : '音频无法播放，请尝试其他音频文件');
     }
-  } else {
-    a.pause();
+    updateMusicButton();
+    return;
   }
-  updateMusicButton();
+  if (config.bgm) {
+    await playBgmPreview();
+    return;
+  }
+  openPanel('sec-music');
+  showToast('还没有背景音乐，请先选一首内置旋律或上传音频文件');
 }
 
 async function removeMusic() {
@@ -817,11 +1025,13 @@ async function removeMusic() {
   try { a.load(); } catch (err) { /* ignore */ }
   if (music && music.url) URL.revokeObjectURL(music.url);
   music = null;
+  if (activePlay === 'file') activePlay = null;
   $('musicRow').hidden = true;
   $('btnMusicRemove').hidden = true;
-  $('btnMusic').classList.remove('playing');
+  updateMusicButton();
+  syncBgmUI();
   try { await idbDel('music'); } catch (err) { /* ignore */ }
-  showToast('已移除背景音乐');
+  showToast(config.bgm ? '已移除上传的音乐 · 纯享链接仍使用内置旋律' : '已移除背景音乐');
 }
 
 async function restoreLocalMedia() {
@@ -1060,9 +1270,11 @@ function bindEvents() {
   });
   $('btnMusicPlay').addEventListener('click', toggleMusic);
   $('btnMusicRemove').addEventListener('click', removeMusic);
+  $('btnBgmPlay').addEventListener('click', toggleBgmPreview);
   $('rangeVolume').addEventListener('input', (e) => {
     volume = clamp(Number(e.target.value) / 100, 0, 1);
     if (audio) audio.volume = volume;
+    if (chime) chime.setVolume(volume);
     try { localStorage.setItem('aurora.volume', String(volume)); } catch (err) { /* ignore */ }
   });
 
@@ -1199,12 +1411,14 @@ function boot() {
     buildThemeList();
     buildFontOptions();
     buildColorPresets();
+    buildBgmChips();
     bindEvents();
     syncInputsFromConfig();
     syncThemeChips();
     applyThemeToUI(THEMES[config.theme]);
     applyTypography();
     updateScatterUI();
+    setupPureMusic();
 
     status('正在编译极光着色器…', 42);
     stage = new AuroraStage($('scene'), {
@@ -1257,6 +1471,8 @@ function boot() {
       photos: photos.length,
       music: music ? music.name : null,
       musicPaused: audio ? audio.paused : true,
+      bgm: config.bgm || null,
+      bgmPlaying: !!(chime && chime.playing),
       gestureOn,
       dpr: stage ? stage.dpr : 0,
       qualityDrops: stage ? stage._dprDrops : 0,
@@ -1309,6 +1525,11 @@ function boot() {
       gestureOn = false;
       $('gestureCard').hidden = true;
       syncGestureButtons();
+    }
+    // 纯享模式切到后台时暂停内置旋律，回来后再点右下角音符即可继续
+    if (document.hidden && pureMode && chime && chime.playing) {
+      chime.pause();
+      updatePureMusicBtn();
     }
   });
 }

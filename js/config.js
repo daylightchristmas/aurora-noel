@@ -178,6 +178,101 @@ export const COLOR_PRESETS = [
   { name: '薄荷', value: '#b9ffdc' },
 ];
 
+// ------------------------------------------------------------ 内置旋律（原创八音盒小调）
+// 这些曲目是本项目原创的简单旋律，由 js/chimes.js 用 Web Audio 现场合成，不需要任何音频文件；
+// 纯享链接里只写一个 id（如 bgm=snowfall），客户打开即可听到，不经过服务器、不受上传文件缺失影响。
+// lead: [音符名或 null(休止), 拍数]；chords: 每小节 1 或 2 个和弦（音符名数组）；beatsPerBar: 每小节拍数
+export const BGM_TRACKS = {
+  snowfall: {
+    id: 'snowfall',
+    name: '雪夜铃音',
+    en: 'SNOWFALL CHIMES',
+    desc: '4/4 舒缓',
+    bpm: 76,
+    beatsPerBar: 4,
+    jingle: false,
+    lead: [
+      ['E5', 1], ['G5', 1], ['E5', 0.5], ['D5', 0.5], ['C5', 1],
+      ['A4', 1], ['C5', 1], ['E5', 1], ['A5', 1],
+      ['A5', 0.5], ['G5', 0.5], ['F5', 1], ['A5', 1], ['C6', 1],
+      ['B5', 1], ['G5', 1], ['D5', 1], ['G5', 1],
+      ['E5', 1.5], ['G5', 0.5], ['C6', 1], ['B5', 1],
+      ['A5', 0.5], ['G5', 0.5], ['E5', 1], ['G5', 1], ['B5', 1],
+      ['A5', 1], ['F5', 1], ['G5', 1], ['B5', 1],
+      ['C6', 2], ['G5', 1], ['E5', 1],
+    ],
+    chords: [
+      [['C4', 'E4', 'G4']],
+      [['A3', 'C4', 'E4']],
+      [['F3', 'A3', 'C4']],
+      [['G3', 'B3', 'D4']],
+      [['C4', 'E4', 'G4']],
+      [['E3', 'G3', 'B3']],
+      [['F3', 'A3', 'C4'], ['G3', 'B3', 'D4']],
+      [['C4', 'E4', 'G4']],
+    ],
+  },
+  waltz: {
+    id: 'waltz',
+    name: '壁炉圆舞',
+    en: 'FIRESIDE WALTZ',
+    desc: '3/4 圆舞',
+    bpm: 92,
+    beatsPerBar: 3,
+    jingle: false,
+    lead: [
+      ['A5', 1], ['C6', 1], ['A5', 1],
+      ['D5', 1], ['F5', 1], ['A5', 1],
+      ['Bb5', 1], ['D6', 1], ['Bb5', 1],
+      ['G5', 1], ['E5', 1], ['G5', 1],
+      ['A5', 1.5], ['G5', 0.5], ['F5', 1],
+      ['D5', 1], ['F5', 1], ['A5', 1],
+      ['Bb5', 1], ['E5', 1], ['G5', 1],
+      ['F5', 3],
+    ],
+    chords: [
+      [['F3', 'A3', 'C4']],
+      [['D3', 'F3', 'A3']],
+      [['Bb3', 'D4', 'F4']],
+      [['C4', 'E4', 'G4']],
+      [['F3', 'A3', 'C4']],
+      [['D3', 'F3', 'A3']],
+      [['G3', 'Bb3', 'D4'], ['C4', 'E4', 'G4']],
+      [['F3', 'A3', 'C4']],
+    ],
+  },
+  sleigh: {
+    id: 'sleigh',
+    name: '星光滑步',
+    en: 'STARLIGHT SLEIGH',
+    desc: '4/4 雪橇铃',
+    bpm: 112,
+    beatsPerBar: 4,
+    jingle: true,
+    lead: [
+      ['B4', 0.5], ['D5', 0.5], ['G5', 1], ['E5', 0.5], ['D5', 0.5], ['B4', 1],
+      ['E5', 0.5], ['G5', 0.5], ['B5', 1], ['A5', 0.5], ['G5', 0.5], ['E5', 1],
+      ['C5', 0.5], ['E5', 0.5], ['G5', 1], ['F#5', 0.5], ['E5', 0.5], ['D5', 1],
+      ['D5', 0.5], ['F#5', 0.5], ['A5', 1], ['D6', 1], ['A5', 1],
+      ['B5', 1], ['G5', 0.5], ['A5', 0.5], ['B5', 0.5], ['D6', 0.5], ['B5', 1],
+      ['G5', 0.5], ['E5', 0.5], ['G5', 1], ['B5', 1], ['E5', 1],
+      ['E5', 1], ['G5', 1], ['F#5', 1], ['A5', 1],
+      ['G5', 2], ['B4', 1], ['D5', 1],
+    ],
+    chords: [
+      [['G3', 'B3', 'D4']],
+      [['E3', 'G3', 'B3']],
+      [['C4', 'E4', 'G4']],
+      [['D3', 'F#3', 'A3']],
+      [['G3', 'B3', 'D4']],
+      [['E3', 'G3', 'B3']],
+      [['C4', 'E4', 'G4'], ['D3', 'F#3', 'A3']],
+      [['G3', 'B3', 'D4']],
+    ],
+  },
+};
+export const BGM_ORDER = ['snowfall', 'waltz', 'sleigh'];
+
 export const DEFAULT_CONFIG = {
   theme: 'aurora',
   line1: '愿你的每一个冬夜',
@@ -186,6 +281,7 @@ export const DEFAULT_CONFIG = {
   font: 'serif',
   fontSize: 50,
   color: '#eef8ff',
+  bgm: 'snowfall', // 内置旋律 id；'' 表示不带音乐
 };
 
 export function clamp(n, min, max) {
@@ -212,6 +308,7 @@ export function sanitizeConfig(raw, base = DEFAULT_CONFIG) {
   if (Number.isFinite(fs)) out.fontSize = Math.round(clamp(fs, 28, 96));
   const color = normalizeHex(raw.color);
   if (color) out.color = color;
+  if (typeof raw.bgm === 'string') out.bgm = BGM_TRACKS[raw.bgm] ? raw.bgm : '';
   return out;
 }
 
@@ -250,6 +347,8 @@ export function encodeShareConfig(config, opts = {}) {
   p.set('font', config.font);
   p.set('size', String(config.fontSize));
   p.set('color', config.color.replace('#', ''));
+  // 内置旋律只写 id，客户打开即可播放；'' 或不认识的值不写
+  if (BGM_TRACKS[config.bgm]) p.set('bgm', config.bgm);
   if (opts.mode === 'view') {
     p.set('mode', 'view');
     const tokens = (Array.isArray(opts.photos) ? opts.photos : [])
@@ -276,6 +375,8 @@ export function decodeSharePayload(hash) {
       font: p.get('font') ?? DEFAULT_CONFIG.font,
       fontSize: p.get('size') ?? DEFAULT_CONFIG.fontSize,
       color: p.get('color') ?? DEFAULT_CONFIG.color,
+      // 旧链接没有 bgm 参数时按「无音乐」处理，避免给历史链接凭空加声音
+      bgm: p.get('bgm') ?? '',
     };
     if (!FONTS[raw.font]) raw.font = DEFAULT_CONFIG.font;
     const config = sanitizeConfig(raw, { ...DEFAULT_CONFIG, line1: '', line2: '', to: '' });

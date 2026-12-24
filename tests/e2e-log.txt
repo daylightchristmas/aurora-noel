@@ -1,13 +1,13 @@
 
 === A. 桌面端 (Chromium headless, 1440x900) ===
-PASS  A1 首屏加载并进入 ready  — 3763 ms
+PASS  A1 首屏加载并进入 ready  — 3711 ms
 PASS  A2 默认配置正确  — theme=aurora font=serif size=50 particles=24000 snow=900
-PASS  A3 开场星云 → 自动聚合为树  — scatter=0.019701115903396297
-PASS  A4 鼠标拖拽旋转视角  — theta 0.2646 → -0.8527
+PASS  A3 开场星云 → 自动聚合为树  — scatter=0.019707224196062828
+PASS  A4 鼠标拖拽旋转视角  — theta 0.2682 → -0.849
 PASS  A5 滚轮缩放  — zoom 1 → 0.6
 PASS  A6 R 键重置视角  — theta=0.16 zoom=1 elev=0.1
 PASS  A7 点击按钮 → 粒子散开  — scatter=0.90221655594865
-PASS  A8 空格键 → 重新聚合为树  — scatter=0.017474249517885742
+PASS  A8 空格键 → 重新聚合为树  — scatter=0.018160914269888175
 PASS  A9 定制面板可打开，包含 5 套主题  — chips=5
 PASS  A10 点击切换主题「粉色梦幻」  — theme=rose
 PASS  A11 自定义两行祝福 / 收礼对象实时生效  — eyebrow="FOR 阿聪 · CHRISTMAS 2026"
@@ -22,15 +22,15 @@ PASS  A19 点击播放按钮 → 音乐播放  — paused=false
 PASS  A20 顶栏音乐按钮暂停  — paused=true
 PASS  A21 顶栏音乐按钮再次播放  — paused=false
 PASS  A22 刷新后本机恢复音乐（保持暂停）  — music=music.wav paused=true
-PASS  A23 点击存图 → 下载 PNG  — aurora-noel-20261224-145210.png · 1988 KB
-PASS  A24 S 键导出 PNG  — aurora-noel-20261224-145214.png · 1987 KB
-PASS  A25 生成分享链接（含 hash 参数）  — #v=1&theme=aurora&l1=%E6%84%BF%E6%9E%81%E5%85%89%E6%9B%BF%E4%BD%A0%E6%8A%AB%E4%B8%8A%E6%96%B0%E8%A1%A3&l2=%E5%9C%A3%E8%AF%9E%E5%BF%AB%E4%B9%90%EF%BC%8C%E5%BE%97%E5%81%BF%E6%89%80%E6%84%BF&to=%E9%98%BF%E8%81%AA&font=kai&size=64&color=ffe2ad
+PASS  A23 点击存图 → 下载 PNG  — aurora-noel-20261224-152908.png · 1983 KB
+PASS  A24 S 键导出 PNG  — aurora-noel-20261224-152909.png · 1983 KB
+PASS  A25 生成分享链接（含 hash 参数）  — #v=1&theme=aurora&l1=%E6%84%BF%E6%9E%81%E5%85%89%E6%9B%BF%E4%BD%A0%E6%8A%AB%E4%B8%8A%E6%96%B0%E8%A1%A3&l2=%E5%9C%A3%E8%AF%9E%E5%BF%AB%E4%B9%90%EF%BC%8C%E5%BE%97%E5%81%BF%E6%89%80%E6%84%BF&to=%E9%98%BF%E8%81%AA&font=kai&size=64&color=ffe2ad&bgm=snowfall
 PASS  A26 分享弹层明确说明照片/音乐不同步
 PASS  A27 分享链接在新会话完整还原配置  — {"theme":"aurora","line1":"愿极光替你披上新衣","line2":"圣诞快乐，得偿所愿","to":"阿聪","font":"kai","size":64,"color":"#ffe2ad"}
 PASS  A28 分享链接不携带照片与音乐  — photos=0 music=null
 PASS  A29 分享还原后的页面文字与样式一致  — {"l1":"愿极光替你披上新衣","l2":"圣诞快乐，得偿所愿","eyebrow":"FOR 阿聪 · CHRISTMAS 2026","fs":"64px","color":"rgb(255, 226, 173)"}
 PASS  A30 新会话无页面报错
-INFO  headless 软件渲染 FPS ≈ 4
+INFO  headless 软件渲染 FPS ≈ 9
 PASS  A31 桌面主流程无 JS / 资源错误
 
 === B. 手势识别 ===
@@ -40,15 +40,15 @@ PASS  B3 本地 MediaPipe 模型加载，摄像头流驱动识别循环（假视
 PASS  B4 关闭手势后释放摄像头与界面  — gestureOn=false cardHidden=true
 PASS  B5 手势流程无 JS 报错
 PASS  B6 摄像头被拒绝 → 明确提示并回退到鼠标/键盘/触控  — toast="摄像头权限被拒绝或不可用 · 已保留鼠标、键盘、触控控制"
-PASS  B7 手势不可用时按钮散开仍正常  — scatter=0.8184593293783706
+PASS  B7 手势不可用时按钮散开仍正常  — scatter=0.8183975648922316
 
 === C. 移动端模拟 (390x844, DPR 3, touch) ===
 PASS  C1 移动端粒子数自动降档 + DPR 封顶  — particles=10000 dpr=1.5 canvas=390x844
 PASS  C2 无横向溢出  — {"sw":390,"iw":390}
 PASS  C3 单指拖动旋转  — theta 0.2856 → -0.1569
 PASS  C4 双指张开放大（zoom 减小）  — zoom 1 → 0.6
-PASS  C5 移动端点击散开  — scatter=0.85213565302167
-PASS  C6 移动端面板为底部抽屉且不超出视口  — {"x":8,"y":180.71127319335938,"width":374,"height":658.3125305175781}
+PASS  C5 移动端点击散开  — scatter=0.8596393363388584
+PASS  C6 移动端面板为底部抽屉且不超出视口  — {"x":8,"y":177.6875,"width":374,"height":658.3125}
 PASS  C7 移动端面板遮罩显示
 PASS  C8 移动端切换主题与修改祝福生效  — {"theme":"gold","l1":"圣诞快乐，阿聪","fs":46}
 PASS  C9 定制后仍无横向溢出  — {"sw":390,"iw":390}

@@ -41,6 +41,15 @@ const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }
   await page.fill('#inputTo', 'Elena');
   await page.click('.theme-chip[data-theme="rose"]');
   await page.selectOption('#selectFont', 'kai');
+  // 纯享链接背景音乐：选内置旋律「壁炉圆舞」（点击即试听）
+  await page.click('.bgm-chip[data-bgm="waltz"]');
+  await page.waitForFunction(() => window.__AURORA__.getState().bgm === 'waltz', null, { timeout: 8000 });
+  await page.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
+  const eBgm = await page.evaluate(() => ({ bgm: window.__AURORA__.getState().bgm, playing: window.__AURORA__.getState().bgmPlaying }));
+  check('E9 编辑者选择内置旋律「壁炉圆舞」并可试听', eBgm.bgm === 'waltz' && eBgm.playing === true, JSON.stringify(eBgm));
+  await page.click('#btnBgmPlay');
+  await page.waitForTimeout(350);
+  check('E10 再点内置旋律按钮可暂停试听', (await page.evaluate(() => window.__AURORA__.getState().bgmPlaying)) === false);
   await page.click('#btnPanelClose');
   await page.waitForFunction(() => !document.getElementById('panel').classList.contains('open'));
 
@@ -51,6 +60,7 @@ const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }
   const editUrl = await page.inputValue('#shareUrl');
   const pureMeta = await page.locator('#pureMeta').innerText();
   const noteText = await page.locator('#shareModal .modal-note').innerText();
+  await page.waitForTimeout(450); // 等弹层淡入动画结束再截图
   await page.screenshot({ path: path.join(OUT, '26-pure-share-modal.png') });
   const hash = pureUrl.slice(pureUrl.indexOf('#') + 1);
   check('E3 纯享链接带 mode=view 且含 2 张照片', /(^|&)mode=view(&|$)/.test(hash) && /(^|&)ph=/.test(hash), `len=${pureUrl.length}`);
@@ -58,6 +68,9 @@ const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }
   check('E5 编辑版链接不带 mode/ph（保持原行为）', editUrl.includes('#v=1&theme=rose') && !editUrl.includes('mode=') && !editUrl.includes('ph='), `editLen=${editUrl.length}`);
   check('E6 弹层仍明确说明照片/音乐不同步', noteText.includes('不会') && noteText.includes('随分享链接同步'));
   check('E7 纯享链接长度在预算内', pureUrl.length <= 46000, `${pureUrl.length} chars`);
+  check('E11 纯享链接携带内置旋律 id（bgm=waltz）', /(^|&)bgm=waltz(&|$)/.test(hash), hash.slice(0, 120));
+  check('E12 弹层注明纯享版含内置旋律「壁炉圆舞」', pureMeta.includes('壁炉圆舞'), pureMeta);
+  check('E13 编辑版链接同样携带 bgm=waltz，但不带 mode/ph', editUrl.includes('bgm=waltz') && !editUrl.includes('mode=') && !editUrl.includes('ph='), '');
 
   // ---------- 客户：打开纯享链接 ----------
   const cctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -78,6 +91,8 @@ const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }
 
   await cp.waitForFunction(() => window.__AURORA__.getState().photos === 2, null, { timeout: 20000 }).catch(() => {});
   check('C2 纯享链接里的 2 张照片已挂上树', (await cp.evaluate(() => window.__AURORA__.getState().photos)) === 2);
+  const cPureMusic0 = await cp.evaluate(() => { const b = document.getElementById('pureMusic'); return { bgm: window.__AURORA__.getState().bgm, playing: window.__AURORA__.getState().bgmPlaying, hidden: b.hidden, label: document.getElementById('pureMusicLabel').textContent, shown: b.checkVisibility ? b.checkVisibility({ checkVisibilityCSS: true }) : b.getClientRects().length > 0 }; });
+  check('C15 纯享模式还原内置旋律且未触碰前不自动出声（避免被浏览器拦截）', cPureMusic0.bgm === 'waltz' && cPureMusic0.playing === false && cPureMusic0.hidden === false && cPureMusic0.shown === true && cPureMusic0.label === '开启音乐', JSON.stringify(cPureMusic0));
 
   await cp.waitForTimeout(2200);
   await cp.screenshot({ path: path.join(OUT, '27-pure-customer-desktop.png') });
@@ -96,6 +111,19 @@ const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }
   await cp.waitForTimeout(2500);
   await cp.screenshot({ path: path.join(OUT, '28-pure-customer-scattered.png') });
   check('C5 客户可点击按钮让粒子散开', true);
+  await cp.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
+  const cBgmOn = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, cls: document.getElementById('pureMusic').className }));
+  check('C16 客户首次触碰画面后内置旋律自动响起', cBgmOn.playing === true && cBgmOn.label === '暂停音乐' && /playing/.test(cBgmOn.cls), JSON.stringify(cBgmOn));
+  await cp.click('#pureMusic');
+  await cp.waitForTimeout(500);
+  const cBgmOff = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, scatterTarget: window.__AURORA__.getState().scatterTarget }));
+  check('C17 点击右下角音符可暂停音乐且不影响树的散开状态', cBgmOff.playing === false && cBgmOff.label === '开启音乐' && cBgmOff.scatterTarget === 1, JSON.stringify(cBgmOff));
+  await cp.click('#pureMusic');
+  await cp.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
+  check('C18 再次点击音符可继续播放', (await cp.evaluate(() => window.__AURORA__.getState().bgmPlaying)) === true);
+  await cp.screenshot({ path: path.join(OUT, '30-pure-customer-music.png') });
+  // 焦点若还在音符按钮上，空格会按原生语义激活该按钮；先移开焦点再测空格聚散
+  await cp.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
   await cp.keyboard.press('Space');
   await cp.waitForFunction(() => window.__AURORA__.getState().scatterTarget === 0, null, { timeout: 10000 });
   check('C6 空格键可让粒子聚合回树', true);
@@ -147,6 +175,8 @@ const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }
   await mp.screenshot({ path: path.join(OUT, '29-pure-customer-mobile.png') });
   const ms = await mp.evaluate(() => ({ pure: window.__AURORA__.getState().pure, sw: document.documentElement.scrollWidth, iw: window.innerWidth, topbar: getComputedStyle(document.querySelector('.topbar')).display, scatter: getComputedStyle(document.getElementById('btnScatter')).display, greet: document.getElementById('line1').textContent }));
   check('C13 移动端纯享：无顶栏、无溢出、按钮可见、文字还原', ms.pure && ms.sw <= ms.iw && ms.topbar === 'none' && ms.scatter !== 'none' && ms.greet === '圣诞快乐，阿聪', JSON.stringify(ms));
+  const mMusic = await mp.evaluate(() => { const b = document.getElementById('pureMusic'); const r = b.getBoundingClientRect(); const s = document.getElementById('btnScatter').getBoundingClientRect(); return { bgm: window.__AURORA__.getState().bgm, shown: b.checkVisibility ? b.checkVisibility({ checkVisibilityCSS: true }) : r.width > 0, overlap: !(r.right <= s.left || r.left >= s.right || r.bottom <= s.top || r.top >= s.bottom), inView: r.right <= window.innerWidth + 1 && r.left >= -1, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }; });
+  check('C19 移动端纯享也显示音符按钮且不与散开按钮重叠', mMusic.bgm === 'waltz' && mMusic.shown && !mMusic.overlap && mMusic.inView, JSON.stringify(mMusic));
 
   check('C14 纯享页面全程无 JS 报错', cerrs.length === 0, cerrs.slice(0, 2).join(' | '));
   check('E8 编辑页面全程无 JS 报错', errs.length === 0, errs.slice(0, 2).join(' | '));

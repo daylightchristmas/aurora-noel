@@ -885,6 +885,142 @@ input[type="range"]::-moz-range-thumb {
 .music-info span { margin-top: 2px; font-size: 10.5px; color: var(--muted); }
 .music-row input[type="range"] { width: 64px; flex: none; height: 18px; }
 
+/* 内置旋律（纯享链接背景音乐） */
+.bgm-block { margin-bottom: 2px; }
+.bgm-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.bgm-head strong { font-size: 12px; font-weight: 600; color: var(--ink); }
+.bgm-head em {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: color-mix(in srgb, var(--accent) 78%, #ffffff);
+}
+.bgm-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.bgm-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 8px 7px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.bgm-chip strong {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.bgm-chip small {
+  max-width: 100%;
+  font-size: 9px;
+  line-height: 1.35;
+  color: rgba(190, 214, 235, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bgm-chip:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: rgba(255, 255, 255, 0.06);
+}
+.bgm-chip.active {
+  border-color: color-mix(in srgb, var(--accent) 68%, transparent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.bgm-chip.active strong { color: #ffffff; }
+.bgm-chip.active small { color: color-mix(in srgb, var(--accent) 82%, #ffffff); }
+.bgm-block .music-row { margin-top: 9px; }
+.bgm-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 10px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: rgba(190, 214, 235, 0.52);
+  white-space: nowrap;
+}
+.bgm-divider::before,
+.bgm-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* 纯享模式：右下角内置旋律开关（只有选了内置旋律才显示） */
+.pure-music {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 15px 0 13px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #ffffff 28%, transparent);
+  background: rgba(7, 20, 36, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(236, 247, 255, 0.9);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+.pure-music:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: rgba(10, 28, 48, 0.74);
+}
+.pure-music:active { transform: scale(0.96); }
+.pure-music .pm-icon {
+  font-size: 14px;
+  line-height: 1;
+  color: var(--accent);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.pure-music.playing {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: #ffffff;
+}
+.pure-music.playing .pm-icon { animation: pm-breathe 1.5s ease-in-out infinite; }
+@keyframes pm-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.22); opacity: 1; }
+}
+@media (max-width: 640px) {
+  .pure-music {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    height: 40px;
+    padding: 0 12px 0 11px;
+    font-size: 11px;
+  }
+}
+
 .shortcut-list {
   display: grid;
   gap: 7px;
@@ -1150,6 +1286,7 @@ body.pure .scatter-btn:hover { opacity: 1; }
 .ui-hidden .topbar,
 .ui-hidden .greeting,
 .ui-hidden .gesture-zone,
+.ui-hidden .pure-music,
 .ui-hidden .scatter-btn,
 .ui-hidden .hint-bar,
 .ui-hidden .panel,
@@ -1256,7 +1393,7 @@ body.pure .scatter-btn:hover { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loader-mark, .loader-bar i, .icon-btn.playing svg { animation: none; }
+  .loader-mark, .loader-bar i, .icon-btn.playing svg, .pure-music.playing .pm-icon { animation: none; }
   .panel, .modal-card, .icon-btn, .scatter-btn { transition-duration: 0.01s; }
 }
 

@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#04101f">
   <title>极光圣诞树 · Aurora Noel</title>
-  <meta name="description" content="一棵由两万四千颗粒子与极光构成的 3D 互动圣诞树：张开手掌散开，握紧拳头聚合，还能写祝福、挂照片、配音乐、存成 PNG，并生成只供客户互动的纯享链接。">
+  <meta name="description" content="一棵由两万四千颗粒子与极光构成的 3D 互动圣诞树：张开手掌散开，握紧拳头聚合，还能写祝福、挂照片、选内置旋律或上传音乐、存成 PNG，并生成只供客户互动的纯享链接（带内置背景音乐）。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071224'/%3E%3Cpath d='M32 8l5 19 19 5-19 5-5 19-5-19-19-5 19-5z' fill='%237df3ff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/style.css">
   <script type="importmap">
@@ -98,6 +98,12 @@
       <span id="scatterLabel">让粒子散开</span>
     </button>
 
+    <!-- 纯享模式专用：内置旋律开关（编辑界面与顶栏音乐按钮不出现，只留这一个音符） -->
+    <button id="pureMusic" class="pure-music" type="button" hidden aria-label="开启或暂停背景音乐" aria-pressed="false" title="背景音乐">
+      <span class="pm-icon" aria-hidden="true">♪</span>
+      <span class="pm-label" id="pureMusicLabel">开启音乐</span>
+    </button>
+
     <div class="hint-bar" id="hintBar" aria-hidden="true">拖拽旋转 · 滚轮缩放 · 空格 聚散 · S 存图 · H 隐藏界面</div>
 
     <!-- 定制面板 -->
@@ -167,6 +173,19 @@
 
         <section class="field-group" id="sec-music">
           <h3><span>05</span>背景音乐</h3>
+          <div class="bgm-block">
+            <div class="bgm-head"><strong>纯享链接内置旋律</strong><em>随链接带走 · 客户点开即听</em></div>
+            <div class="bgm-chips" id="bgmChips" role="group" aria-label="内置旋律"></div>
+            <div class="music-row" id="bgmRow" hidden>
+              <button id="btnBgmPlay" class="round-btn" type="button" aria-label="试听或暂停内置旋律">▶</button>
+              <div class="music-info">
+                <strong id="bgmName">—</strong>
+                <span id="bgmState">点击试听</span>
+              </div>
+            </div>
+            <p class="field-hint">内置旋律是页面现场合成的原创八音盒小曲，不需要音频文件、不上传；纯享链接里只多一个曲目 id（十几个字符），客户打开纯享链接后的第一次触碰就会自动响起，右下角音符可随时暂停。</p>
+          </div>
+          <div class="bgm-divider"><span>或上传自己的音乐（仅本机播放）</span></div>
           <div class="upload-row">
             <label class="btn-soft upload-btn">
               <input id="inputMusic" type="file" accept="audio/*" hidden>
@@ -182,7 +201,7 @@
             </div>
             <input id="rangeVolume" type="range" min="0" max="100" step="1" value="60" aria-label="音量">
           </div>
-          <p class="privacy-note"><span aria-hidden="true">🔒</span> 音乐只保存在本机浏览器，不会上传，<strong>两种分享链接都不含音乐</strong>；浏览器要求先点击播放。</p>
+          <p class="privacy-note"><span aria-hidden="true">🔒</span> 上传的音频文件只保存在本机浏览器，不会上传，也<strong>不会随分享链接同步</strong>（本机播放优先用它）；客户打开纯享链接时听到的是上面的内置旋律，可以在「无音乐」关闭。</p>
         </section>
 
         <section class="field-group" id="sec-gesture">
@@ -199,7 +218,7 @@
             <li><kbd>S</kbd> 保存 PNG　<kbd>H</kbd> 隐藏界面</li>
             <li><kbd>1</kbd>–<kbd>5</kbd> 切换主题</li>
           </ul>
-          <p class="field-hint">编辑版链接只携带：主题、两行祝福、收礼对象、字体、字号、文字颜色；纯享链接额外携带压缩后的照片挂饰；两者都不含音乐。</p>
+          <p class="field-hint">编辑版链接携带：主题、两行祝福、收礼对象、字体、字号、文字颜色与内置旋律；纯享链接再额外携带压缩后的照片挂饰。上传的音频文件与音乐库从不进链接。</p>
           <p class="field-hint">手机：单指拖动旋转，双指捏合缩放。桌面：左上角拖拽旋转，滚轮缩放。</p>
           <p class="field-hint license-line">Aurora Noel · 独立原创实现（Three.js r160 MIT · MediaPipe Apache-2.0）。</p>
         </section>
@@ -216,14 +235,14 @@
         <section class="share-block share-block-pure" aria-label="纯享版链接">
           <div class="share-block-head">
             <h3>纯享版 <span class="share-tag">发给客户</span></h3>
-            <p class="share-block-desc">客户打开后只有 <strong>3D 圣诞树、两行祝福与照片挂饰</strong>：可拖动旋转、双指 / 滚轮缩放、点底部按钮或空格让粒子散开与聚合；<strong>没有任何编辑、分享、存图入口</strong>，也改不了文字、主题与字体。</p>
+            <p class="share-block-desc">客户打开后只有 <strong>3D 圣诞树、两行祝福、照片挂饰与内置背景音乐</strong>：可拖动旋转、双指 / 滚轮缩放、点底部按钮或空格让粒子散开与聚合；<strong>没有任何编辑、分享、存图入口</strong>，也改不了文字、主题与字体。</p>
           </div>
           <div class="share-link-row">
             <input id="pureUrl" type="text" readonly aria-label="纯享版链接">
             <button id="pureCopy" class="btn-primary" type="button">复制纯享链接</button>
           </div>
           <p class="share-sub-note" id="pureMeta"></p>
-          <p class="share-sub-note">不含背景音乐（音乐只在本机播放）；链接较长时请整段复制，不要手动截断。</p>
+          <p class="share-sub-note">内置旋律随链接带走（客户首次触碰画面自动响起，右下角音符可暂停，或选「无音乐」）；上传的音频文件只在本机播放、不入链接。链接较长时请整段复制，不要手动截断。</p>
         </section>
 
         <section class="share-block" aria-label="编辑版链接">
@@ -238,7 +257,7 @@
           <div class="share-chips" id="shareChips"></div>
         </section>
 
-        <p class="privacy-note modal-note"><span aria-hidden="true">🔒</span> 照片与音乐不会随分享链接同步：纯享版仅把照片压缩后写进链接本身（不经过任何服务器），背景音乐始终只在本机播放；两者都不包含音频、摄像头画面或上传。</p>
+        <p class="privacy-note modal-note"><span aria-hidden="true">🔒</span> 照片文件与上传的音频不会随分享链接同步：纯享版仅把压缩后的照片与内置合成旋律写进链接本身（不经过任何服务器，不含音频文件）；编辑版只带文字与内置旋律 id；两者都不包含上传的音频、摄像头画面或网络上传。</p>
       </div>
     </div>
 
