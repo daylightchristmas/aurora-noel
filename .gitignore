@@ -1,0 +1,10 @@
+# 临时目录与本机测试依赖
+.tmp_pkg/
+tests/node_modules/
+tests/package-lock.json
+tests/downloads/
+.DS_Store
+Thumbs.db
+
+# 验收截图约 36 MB，仅保留在本机，不随仓库/Pages 发布
+screenshots/

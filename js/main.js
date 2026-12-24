@@ -1,0 +1,1185 @@
+// 极光圣诞树 · Aurora Noel — 应用入口
+// 负责：配置 / 界面状态 / 分享链接 / PNG 导出 / 本机照片与音乐存储 / 手势控制衔接
+
+import {
+  THEMES, THEME_ORDER, FONTS, FONT_ORDER, COLOR_PRESETS, DEFAULT_CONFIG,
+  MAX_PHOTOS, MAX_LEN,
+  sanitizeConfig, encodeShareConfig, decodeShareConfig, hexToRgba, normalizeHex, clamp,
+} from './config.js';
+import { AuroraStage } from './stage.js';
+import { GestureController } from './gestures.js';
+
+const $ = (id) => document.getElementById(id);
+
+let config = { ...DEFAULT_CONFIG };
+let stage = null;
+let isMobile = false;
+let scatterState = 0; // 0 = 聚合为树, 1 = 散开为星云
+let photos = [];
+let music = null; // { name, blob, url }
+let gesture = null;
+let gestureOn = false;
+let audio = null;
+let volume = 0.6;
+let toastTimer = 0;
+let saveTimer = 0;
+let shareUrlValue = '';
+
+// ------------------------------------------------------------------ 基础工具
+
+function showToast(message, ms = 2600) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function getAudio() {
+  if (audio) return audio;
+  audio = new Audio();
+  audio.loop = true;
+  audio.preload = 'auto';
+  audio.volume = volume;
+
+  audio.addEventListener('play', () => {
+    $('musicState').textContent = '正在播放';
+    $('btnMusicPlay').textContent = '❚❚';
+    $('btnMusicPlay').setAttribute('aria-label', '暂停背景音乐');
+    $('btnMusic').classList.add('playing');
+  });
+  audio.addEventListener('pause', () => {
+    if (music) $('musicState').textContent = '已暂停';
+    $('btnMusicPlay').textContent = '▶';
+    $('btnMusicPlay').setAttribute('aria-label', '播放背景音乐');
+    $('btnMusic').classList.remove('playing');
+  });
+  audio.addEventListener('error', () => {
+    if (!music) return;
+    $('musicState').textContent = '加载失败 · 请更换文件';
+    $('btnMusic').classList.remove('playing');
+    showToast('音频加载失败，请更换文件后重试');
+  });
+  return audio;
+}
+
+// ------------------------------------------------------------------ 配置读写
+
+function loadConfig() {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem('aurora.config') || 'null');
+  } catch (err) { /* ignore */ }
+  let cfg = sanitizeConfig(saved || {}, DEFAULT_CONFIG);
+
+  const fromHash = decodeShareConfig(location.hash);
+  if (fromHash) {
+    cfg = fromHash;
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch (err) { /* file:// 下可能失败，忽略 */ }
+  }
+  return cfg;
+}
+
+function saveConfig() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem('aurora.config', JSON.stringify(config));
+    } catch (err) { /* 隐私模式可能禁用 localStorage */ }
+  }, 150);
+}
+
+// ------------------------------------------------------------------ 排版与主题
+
+function getBaseFontPx() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  let scale = w < 640 ? 0.64 : w < 1024 ? 0.85 : 1;
+  // 手机横屏等矮视口：标题再收一档，给树留出空间
+  if (h < 520) scale *= 0.7;
+  return config.fontSize * scale;
+}
+
+function applyTypography() {
+  const font = FONTS[config.font] || FONTS.serif;
+
+  // 收礼对象 → 眉题
+  const to = (config.to || '').trim();
+  $('eyebrowText').textContent = to ? `FOR ${to.toUpperCase()} · CHRISTMAS 2026` : 'MERRY CHRISTMAS · 2026';
+
+  const lineEls = [$('line1'), $('line2')];
+  const texts = [config.line1, config.line2];
+  const basePx = getBaseFontPx();
+
+  lineEls.forEach((el, i) => {
+    el.textContent = texts[i] || '';
+    el.style.fontFamily = font.stack;
+    el.style.fontSize = basePx + 'px';
+    el.style.color = config.color;
+  });
+
+  // 单行自适应：过长时整体缩小，保证不换行、不溢出
+  const maxW = Math.max(180, $('blessLines').clientWidth);
+  let natural = 0;
+  lineEls.forEach((el) => {
+    if (el.textContent) natural = Math.max(natural, el.scrollWidth);
+  });
+  const factor = natural > maxW ? maxW / natural : 1;
+  const finalPx = Math.max(12, basePx * factor);
+  lineEls.forEach((el) => { el.style.fontSize = finalPx + 'px'; });
+
+  const greeting = $('greeting');
+  greeting.style.setProperty('--text-glow', hexToRgba(config.color, 0.55));
+  greeting.style.setProperty('--text-glow-soft', hexToRgba(config.color, 0.24));
+
+  // 祝福文字变高 / 变矮时，重新给 3D 树留出安全区
+  if (stage) {
+    const { top, bottom } = computeInsets();
+    stage.setSafeArea(top, bottom);
+  }
+}
+
+function computeInsets() {
+  const compact = window.innerWidth < 640;
+  const g = $('greeting').getBoundingClientRect();
+  const btn = $('btnScatter').getBoundingClientRect();
+  const top = Math.max(0, g.bottom) + (compact ? 6 : 12);
+  const bottom = Math.max(0, window.innerHeight - btn.top) + (compact ? 4 : 8);
+  return { top, bottom };
+}
+
+function applyThemeToUI(theme) {
+  const root = document.documentElement;
+  root.style.setProperty('--accent', theme.ui.accent);
+  root.style.setProperty('--accent-2', theme.ui.accent2);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme.bgTop);
+}
+
+function syncThemeChips() {
+  const list = $('themeList');
+  if (!list) return;
+  list.querySelectorAll('.theme-chip').forEach((chip) => {
+    chip.setAttribute('aria-checked', chip.dataset.theme === config.theme ? 'true' : 'false');
+  });
+}
+
+function selectTheme(id) {
+  const theme = THEMES[id];
+  if (!theme) return;
+  if (stage && stage.theme === theme && config.theme === id) {
+    syncThemeChips();
+    return;
+  }
+  config.theme = id;
+  applyThemeToUI(theme);
+  syncThemeChips();
+  if (stage) stage.setTheme(theme);
+  saveConfig();
+  showToast(`主题 · ${theme.name}`, 1600);
+}
+
+function setColor(value) {
+  const color = normalizeHex(value);
+  if (!color) return;
+  config.color = color;
+  syncColorUI();
+  applyTypography();
+  saveConfig();
+}
+
+function syncColorUI() {
+  $('inputColor').value = config.color;
+  $('colorCode').textContent = config.color.toUpperCase();
+  document.querySelectorAll('.swatch').forEach((s) => {
+    s.classList.toggle('active', s.dataset.color.toLowerCase() === config.color.toLowerCase());
+  });
+}
+
+function syncFontUI() {
+  $('selectFont').value = config.font;
+}
+
+// ------------------------------------------------------------------ 聚散状态
+
+function updateScatterUI() {
+  const btn = $('btnScatter');
+  const scattered = scatterState === 1;
+  btn.setAttribute('aria-pressed', scattered ? 'true' : 'false');
+  $('scatterLabel').textContent = scattered ? '让星光聚成树' : '让粒子散开';
+  $('scatterIcon').textContent = scattered ? '✧' : '✦';
+}
+
+function setScatterState(value) {
+  scatterState = value ? 1 : 0;
+  if (stage) stage.setScatterTarget(scatterState);
+  updateScatterUI();
+}
+
+function toggleScatter() {
+  setScatterState(scatterState ? 0 : 1);
+}
+
+// ------------------------------------------------------------------ 面板与弹层
+
+function openPanel(sectionId) {
+  const panel = $('panel');
+  panel.classList.add('open');
+  panel.setAttribute('aria-hidden', 'false');
+  $('btnSettings').setAttribute('aria-expanded', 'true');
+  if (window.innerWidth <= 640) {
+    const scrim = $('panelScrim');
+    scrim.hidden = false;
+    requestAnimationFrame(() => scrim.classList.add('show'));
+  }
+  if (sectionId) {
+    setTimeout(() => {
+      const el = $(sectionId);
+      if (!el) return;
+      panel.scrollTo({ top: Math.max(0, el.offsetTop - 14), behavior: 'smooth' });
+    }, 180);
+  }
+}
+
+function closePanel() {
+  const panel = $('panel');
+  if (!panel.classList.contains('open')) return;
+  panel.classList.remove('open');
+  panel.setAttribute('aria-hidden', 'true');
+  $('btnSettings').setAttribute('aria-expanded', 'false');
+  const scrim = $('panelScrim');
+  scrim.classList.remove('show');
+  setTimeout(() => {
+    if (!panel.classList.contains('open')) scrim.hidden = true;
+  }, 320);
+}
+
+function togglePanel() {
+  if ($('panel').classList.contains('open')) closePanel();
+  else openPanel();
+}
+
+function openShare() {
+  shareUrlValue = buildShareUrl();
+  $('shareUrl').value = shareUrlValue;
+
+  const theme = THEMES[config.theme];
+  const font = FONTS[config.font];
+  const chips = [`主题 · ${theme.name}`];
+  if (config.line1.trim()) chips.push(`第一行 · ${config.line1.trim()}`);
+  if (config.line2.trim()) chips.push(`第二行 · ${config.line2.trim()}`);
+  chips.push(`收礼对象 · ${config.to.trim() || '未填写'}`);
+  chips.push(`字体 · ${font.name}`);
+  chips.push(`字号 · ${config.fontSize} px`);
+  chips.push(`颜色 · ${config.color.toUpperCase()}`);
+
+  const wrap = $('shareChips');
+  wrap.innerHTML = '';
+  chips.forEach((txt) => {
+    const span = document.createElement('span');
+    span.className = 'share-chip';
+    span.textContent = txt;
+    wrap.appendChild(span);
+  });
+
+  $('shareModal').hidden = false;
+  $('shareCopy').textContent = '复制链接';
+  setTimeout(() => { try { $('shareUrl').focus(); $('shareUrl').select(); } catch (err) { /* ignore */ } }, 60);
+}
+
+function closeShare() {
+  $('shareModal').hidden = true;
+}
+
+function buildShareUrl() {
+  const base = location.href.split('#')[0];
+  return `${base}#${encodeShareConfig(config)}`;
+}
+
+async function copyShareUrl() {
+  const input = $('shareUrl');
+  const url = input.value;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(url);
+    ok = true;
+  } catch (err) {
+    try {
+      input.focus();
+      input.select();
+      input.setSelectionRange(0, url.length);
+      ok = document.execCommand('copy');
+    } catch (err2) {
+      ok = false;
+    }
+  }
+  if (ok) {
+    showToast('分享链接已复制 · 照片与音乐不会同步');
+    $('shareCopy').textContent = '已复制 ✓';
+    setTimeout(() => { $('shareCopy').textContent = '复制链接'; }, 2000);
+  } else {
+    input.focus();
+    input.select();
+    showToast('自动复制失败，请按 Ctrl / Cmd + C 手动复制');
+  }
+}
+
+// ------------------------------------------------------------------ PNG 导出
+
+function drawGreetingOnCanvas(ctx, W, H, scale) {
+  // 眉题
+  const eb = $('eyebrowText');
+  if (eb.textContent.trim()) {
+    const cs = getComputedStyle(eb);
+    const r = eb.getBoundingClientRect();
+    const fs = parseFloat(cs.fontSize) * scale;
+    ctx.save();
+    ctx.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(parseFloat(cs.letterSpacing) || 0) * scale}px`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = cs.color;
+    ctx.shadowColor = cs.color;
+    ctx.shadowBlur = fs * 1.1;
+    const cx = (r.left + r.width / 2) * scale;
+    const cy = (r.top + r.height / 2) * scale;
+    ctx.fillText(eb.textContent, cx, cy);
+    ctx.shadowBlur = 0;
+    ctx.fillText(eb.textContent, cx, cy);
+    ctx.restore();
+  }
+
+  // 两行祝福（逐行读取 DOM 实际计算后的字体、字号、位置）
+  [$('line1'), $('line2')].forEach((el) => {
+    const text = el.textContent;
+    if (!text) return;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const fs = parseFloat(cs.fontSize) * scale;
+    ctx.save();
+    ctx.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(parseFloat(cs.letterSpacing) || 0) * scale}px`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = cs.color;
+    const x = (r.left + r.width / 2) * scale;
+    const y = (r.top + r.height / 2) * scale;
+
+    // 底部柔和暗影，保证亮色背景上也清晰
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 12 * scale;
+    ctx.shadowOffsetY = 2 * scale;
+    ctx.fillText(text, x, y);
+
+    // 主题辉光
+    ctx.shadowOffsetY = 0;
+    ctx.shadowColor = hexToRgba(config.color, 0.58);
+    ctx.shadowBlur = 24 * scale;
+    ctx.fillText(text, x, y);
+    ctx.shadowBlur = 52 * scale;
+    ctx.shadowColor = hexToRgba(config.color, 0.3);
+    ctx.fillText(text, x, y);
+
+    // 清晰字面
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'rgba(0,0,0,0)';
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  });
+}
+
+async function savePNG() {
+  if (!stage) {
+    showToast('场景尚未就绪，请稍后再试');
+    return;
+  }
+  try {
+    const glCanvas = stage.captureCanvas();
+    const W = glCanvas.width;
+    const H = glCanvas.height;
+    const scale = W / window.innerWidth;
+
+    const out = document.createElement('canvas');
+    out.width = W;
+    out.height = H;
+    const ctx = out.getContext('2d');
+    if (!ctx) throw new Error('无法创建导出画布');
+    ctx.drawImage(glCanvas, 0, 0, W, H);
+
+    // 与页面一致的暗角，让画面更聚焦
+    const radial = ctx.createRadialGradient(W / 2, H * 0.47, Math.min(W, H) * 0.3, W / 2, H * 0.47, Math.max(W, H) * 0.72);
+    radial.addColorStop(0, 'rgba(1,6,14,0)');
+    radial.addColorStop(1, 'rgba(1,6,14,0.5)');
+    ctx.fillStyle = radial;
+    ctx.fillRect(0, 0, W, H);
+    const lin = ctx.createLinearGradient(0, 0, 0, H);
+    lin.addColorStop(0, 'rgba(2,8,18,0.5)');
+    lin.addColorStop(0.2, 'rgba(2,8,18,0)');
+    lin.addColorStop(0.8, 'rgba(2,8,18,0)');
+    lin.addColorStop(1, 'rgba(2,8,18,0.5)');
+    ctx.fillStyle = lin;
+    ctx.fillRect(0, 0, W, H);
+
+    const uiHidden = document.body.classList.contains('ui-hidden');
+    if (!uiHidden) {
+      drawGreetingOnCanvas(ctx, W, H, scale);
+
+      // 右下角品牌水印
+      ctx.save();
+      ctx.globalAlpha = 0.58;
+      ctx.fillStyle = '#e6f4ff';
+      ctx.font = `600 ${Math.max(9, 10.5 * scale)}px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      if ('letterSpacing' in ctx) ctx.letterSpacing = `${1.4 * scale}px`;
+      ctx.fillText('AURORA NOEL · 极光圣诞树', W - 20 * scale, H - 14 * scale);
+      ctx.restore();
+    }
+
+    const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('PNG 编码失败');
+
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const filename = `aurora-noel-${stamp}.png`;
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    showToast(`已保存 PNG · ${filename}（${Math.round(blob.size / 1024)} KB）`);
+  } catch (err) {
+    console.error(err);
+    showToast(`保存 PNG 失败：${err.message || '未知错误'}`);
+  }
+}
+
+// ------------------------------------------------------------------ 本机存储（IndexedDB）
+
+const DB_NAME = 'aurora-noel-local';
+const DB_STORE = 'kv';
+let dbPromise = null;
+
+function openDB() {
+  if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB unavailable'));
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      let req;
+      try {
+        req = indexedDB.open(DB_NAME, 1);
+      } catch (err) {
+        reject(err);
+        return;
+      }
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+      req.onblocked = () => reject(new Error('IndexedDB blocked'));
+    });
+  }
+  return dbPromise;
+}
+
+async function idbGet(key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const rq = tx.objectStore(DB_STORE).get(key);
+    rq.onsuccess = () => resolve(rq.result);
+    rq.onerror = () => reject(rq.error);
+  });
+}
+
+async function idbSet(key, value) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
+    tx.onabort = () => reject(tx.error || new Error('IndexedDB write aborted'));
+  });
+}
+
+async function idbDel(key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ------------------------------------------------------------------ 照片挂饰
+
+function renderPhotoThumbs() {
+  const wrap = $('photoThumbs');
+  wrap.innerHTML = '';
+  photos.forEach((url, idx) => {
+    const item = document.createElement('div');
+    item.className = 'thumb';
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = `照片挂饰 ${idx + 1}`;
+    img.draggable = false;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'thumb-remove';
+    remove.setAttribute('aria-label', `移除照片挂饰 ${idx + 1}`);
+    remove.textContent = '×';
+    remove.addEventListener('click', () => removePhoto(idx));
+    item.append(img, remove);
+    wrap.appendChild(item);
+  });
+  $('photoCount').textContent = `${photos.length} / ${MAX_PHOTOS}`;
+}
+
+function processPhotoFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('不是图片文件'));
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      reject(new Error('图片超过 25MB'));
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const S = 420;
+        const c = document.createElement('canvas');
+        c.width = c.height = S;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0b1a2c';
+        ctx.fillRect(0, 0, S, S);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        const s = Math.max(S / img.naturalWidth, S / img.naturalHeight);
+        const dw = img.naturalWidth * s;
+        const dh = img.naturalHeight * s;
+        ctx.drawImage(img, (S - dw) / 2, (S - dh) / 2, dw, dh);
+        resolve(c.toDataURL('image/jpeg', 0.9));
+      } catch (err) {
+        reject(new Error('图片处理失败'));
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('格式不支持或文件已损坏'));
+    };
+    img.src = url;
+  });
+}
+
+async function persistPhotos() {
+  try {
+    await idbSet('photos', photos);
+    return true;
+  } catch (err) {
+    showToast('本机存储不可用或空间不足，照片仅在本次会话有效');
+    return false;
+  }
+}
+
+async function onPhotoFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  if (photos.length >= MAX_PHOTOS) {
+    showToast(`最多添加 ${MAX_PHOTOS} 张照片挂饰，可先移除旧照片`);
+    return;
+  }
+  const room = MAX_PHOTOS - photos.length;
+  const batch = files.slice(0, room);
+  if (files.length > room) showToast(`最多 ${MAX_PHOTOS} 张照片挂饰，已处理前 ${room} 张`);
+
+  let added = 0;
+  for (const file of batch) {
+    try {
+      const dataUrl = await processPhotoFile(file);
+      photos.push(dataUrl);
+      added++;
+    } catch (err) {
+      showToast(`无法读取「${file.name}」：${err.message || '格式不支持'}`);
+    }
+  }
+  if (added > 0) {
+    renderPhotoThumbs();
+    if (stage) {
+      try { await stage.setPhotos(photos); } catch (err) { console.error(err); }
+    }
+    await persistPhotos();
+    showToast(added > 1 ? `已添加 ${added} 张照片挂饰，散开后重新聚合即可看到` : '已添加照片挂饰 · 挂在树上了');
+  }
+}
+
+async function removePhoto(index) {
+  if (index < 0 || index >= photos.length) return;
+  photos.splice(index, 1);
+  renderPhotoThumbs();
+  if (stage) {
+    try { await stage.setPhotos(photos.slice()); } catch (err) { console.error(err); }
+  }
+  await persistPhotos();
+  showToast('已移除照片挂饰');
+}
+
+// ------------------------------------------------------------------ 背景音乐
+
+function updateMusicButton() {
+  const btn = $('btnMusic');
+  if (!btn) return;
+  const playing = !!(music && audio && !audio.paused);
+  btn.classList.toggle('playing', playing);
+}
+
+function setMusic(blob, name, { persist = true } = {}) {
+  const a = getAudio();
+  a.pause();
+  if (music && music.url) URL.revokeObjectURL(music.url);
+  const url = URL.createObjectURL(blob);
+  music = { name: name || '背景音乐', blob, url };
+  a.src = url;
+  a.volume = volume;
+  try { a.load(); } catch (err) { /* ignore */ }
+
+  $('musicRow').hidden = false;
+  $('btnMusicRemove').hidden = false;
+  $('musicName').textContent = music.name;
+  $('musicState').textContent = '已就绪 · 点击播放';
+  $('btnMusicPlay').textContent = '▶';
+  $('btnMusic').classList.remove('playing');
+
+  if (persist) {
+    idbSet('music', { name: music.name, blob }).catch(() => {
+      showToast('本机存储不可用，音乐仅在本次会话有效');
+    });
+  }
+}
+
+async function onMusicFile(file) {
+  if (!file) return;
+  const isAudio = file.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(file.name);
+  if (!isAudio) {
+    showToast('请选择音频文件（mp3 / wav / ogg / m4a 等）');
+    return;
+  }
+  if (file.size > 30 * 1024 * 1024) {
+    showToast('音频文件超过 30MB，请压缩后再上传');
+    return;
+  }
+  setMusic(file, file.name, { persist: true });
+  showToast('已添加背景音乐 · 点击播放按钮或右上角音乐图标播放');
+}
+
+async function toggleMusic() {
+  if (!music) {
+    openPanel('sec-music');
+    showToast('还没有背景音乐，请先上传一个音频文件');
+    return;
+  }
+  const a = getAudio();
+  if (a.paused) {
+    try {
+      await a.play();
+    } catch (err) {
+      showToast(err && err.name === 'NotAllowedError'
+        ? '浏览器阻止了播放，请再点一次播放按钮'
+        : '音频无法播放，请尝试其他音频文件');
+    }
+  } else {
+    a.pause();
+  }
+  updateMusicButton();
+}
+
+async function removeMusic() {
+  const a = getAudio();
+  a.pause();
+  a.removeAttribute('src');
+  try { a.load(); } catch (err) { /* ignore */ }
+  if (music && music.url) URL.revokeObjectURL(music.url);
+  music = null;
+  $('musicRow').hidden = true;
+  $('btnMusicRemove').hidden = true;
+  $('btnMusic').classList.remove('playing');
+  try { await idbDel('music'); } catch (err) { /* ignore */ }
+  showToast('已移除背景音乐');
+}
+
+async function restoreLocalMedia() {
+  // 照片（本机 IndexedDB；失败则静默跳过）
+  try {
+    const saved = await idbGet('photos');
+    if (Array.isArray(saved) && saved.length) {
+      photos = saved.filter((u) => typeof u === 'string' && u.startsWith('data:image/')).slice(0, MAX_PHOTOS);
+      if (photos.length) {
+        renderPhotoThumbs();
+        if (stage) await stage.setPhotos(photos);
+      }
+    }
+  } catch (err) { /* IndexedDB 不可用 */ }
+
+  // 音乐
+  try {
+    const saved = await idbGet('music');
+    if (saved && saved.blob) {
+      setMusic(saved.blob, saved.name || '背景音乐', { persist: false });
+    }
+  } catch (err) { /* IndexedDB 不可用 */ }
+}
+
+// ------------------------------------------------------------------ 摄像头手势
+
+function setGestureBadge(text, state) {
+  const badge = $('gestureBadge');
+  if (!badge) return;
+  badge.textContent = text;
+  badge.className = 'gesture-badge' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
+}
+
+function syncGestureButtons() {
+  const on = gestureOn;
+  const label = on ? '✋ 关闭手势控制' : '✋ 开启手势控制';
+  if ($('btnGesture2')) $('btnGesture2').textContent = label;
+  if ($('btnGesture')) $('btnGesture').hidden = on;
+}
+
+function gestureErrorText(err) {
+  const name = err && err.name;
+  const stageName = err && err.stage;
+  if (stageName === 'camera') {
+    if (name === 'NotAllowedError' || name === 'SecurityError') return '摄像头权限被拒绝或不可用 · 已保留鼠标、键盘、触控控制';
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') return '未检测到摄像头 · 请使用鼠标、键盘或触控控制';
+    if (name === 'NotReadableError' || name === 'TrackStartError') return '摄像头被其他程序占用 · 请关闭占用后重试，或使用鼠标 / 键盘 / 触控';
+    if (name === 'NotSupportedError') return '当前浏览器或访问方式不支持摄像头（需 https 或 localhost）· 请使用其他控制方式';
+  }
+  if (stageName === 'model') return '手势识别模型加载失败 · 已保留鼠标、键盘、触控控制';
+  if (stageName === 'runtime') return '手势识别中断 · 已切换回鼠标、键盘与触控';
+  return '手势启动失败 · 请使用鼠标、键盘或触控控制';
+}
+
+function onGestureState(state) {
+  if (!gestureOn) return;
+  const card = $('gestureCard');
+  if (card.hidden) card.hidden = false;
+
+  if (state === 'open') {
+    setGestureBadge('✋ 张开手掌 · 散开', 'open');
+    if (scatterState !== 1) setScatterState(1);
+  } else if (state === 'fist') {
+    setGestureBadge('✊ 握拳 · 聚合', 'fist');
+    if (scatterState !== 0) setScatterState(0);
+  } else if (state === 'unclear') {
+    setGestureBadge('识别中 · 请正对镜头张开手掌或握拳', 'idle');
+  } else if (state === 'nohand') {
+    setGestureBadge('未检测到手 · 把手放进画面', 'idle');
+  } else if (state === 'starting') {
+    setGestureBadge('正在启动摄像头…', 'idle');
+  }
+}
+
+function ensureGesture() {
+  if (gesture) return gesture;
+  gesture = new GestureController({
+    video: $('gestureVideo'),
+    onState: onGestureState,
+    onReady: () => {
+      if (!gestureOn) return;
+      setGestureBadge('把一只手掌放进画面', 'idle');
+      showToast('手势识别已开启 · 张开手掌散开，握拳聚合');
+    },
+    onError: (err) => {
+      console.warn('[gesture]', err);
+      gestureOn = false;
+      $('gestureCard').hidden = true;
+      syncGestureButtons();
+      showToast(gestureErrorText(err), 3600);
+    },
+  });
+  return gesture;
+}
+
+function startGesture() {
+  if (gestureOn) return;
+  gestureOn = true;
+  $('gestureCard').hidden = false;
+  syncGestureButtons();
+  setGestureBadge('正在启动摄像头…', 'idle');
+  ensureGesture().start();
+}
+
+function stopGesture(silent = false) {
+  if (gesture) gesture.stop();
+  const wasOn = gestureOn;
+  gestureOn = false;
+  $('gestureCard').hidden = true;
+  syncGestureButtons();
+  if (wasOn && !silent) showToast('手势控制已关闭 · 可继续用鼠标 / 键盘 / 触控');
+}
+
+function toggleGesture() {
+  if (gestureOn) stopGesture();
+  else startGesture();
+}
+
+// ------------------------------------------------------------------ 界面初始化
+
+function buildThemeList() {
+  const wrap = $('themeList');
+  THEME_ORDER.forEach((id) => {
+    const t = THEMES[id];
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'theme-chip';
+    chip.dataset.theme = id;
+    chip.setAttribute('role', 'radio');
+    chip.setAttribute('aria-checked', 'false');
+    chip.title = `${t.name} · ${t.en}`;
+    const orb = document.createElement('span');
+    orb.className = 'theme-orb';
+    orb.style.background = `linear-gradient(140deg, ${t.orb[0]} 0%, ${t.orb[1]} 55%, ${t.orb[2]} 100%)`;
+    const name = document.createElement('span');
+    name.className = 'theme-name';
+    name.textContent = t.name;
+    chip.append(orb, name);
+    chip.addEventListener('click', () => selectTheme(id));
+    wrap.appendChild(chip);
+  });
+}
+
+function buildFontOptions() {
+  const sel = $('selectFont');
+  FONT_ORDER.forEach((id) => {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = `${FONTS[id].name} · ${FONTS[id].en}`;
+    opt.style.fontFamily = FONTS[id].stack;
+    sel.appendChild(opt);
+  });
+}
+
+function buildColorPresets() {
+  const wrap = $('colorPresets');
+  COLOR_PRESETS.forEach((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.dataset.color = p.value;
+    b.style.background = p.value;
+    b.title = p.name;
+    b.setAttribute('aria-label', `文字颜色：${p.name}`);
+    b.addEventListener('click', () => setColor(p.value));
+    wrap.appendChild(b);
+  });
+}
+
+function syncInputsFromConfig() {
+  $('inputTo').value = config.to;
+  $('inputLine1').value = config.line1;
+  $('inputLine2').value = config.line2;
+  $('selectFont').value = config.font;
+  $('inputColor').value = config.color;
+  $('colorCode').textContent = config.color.toUpperCase();
+  $('rangeSize').value = String(config.fontSize);
+  $('sizeOut').textContent = String(config.fontSize);
+  syncColorUI();
+  syncFontUI();
+}
+
+function bindEvents() {
+  // 顶栏
+  $('btnMusic').addEventListener('click', toggleMusic);
+  $('btnSettings').addEventListener('click', togglePanel);
+  $('btnShare').addEventListener('click', openShare);
+  $('btnSave').addEventListener('click', savePNG);
+
+  // 面板
+  $('btnPanelClose').addEventListener('click', closePanel);
+  $('panelScrim').addEventListener('click', closePanel);
+
+  // 祝福文字
+  const onText = (key, el) => {
+    config[key] = el.value.replace(/[\r\n]/g, ' ').slice(0, MAX_LEN[key === 'to' ? 'to' : 'line']);
+    applyTypography();
+    saveConfig();
+  };
+  $('inputTo').addEventListener('input', (e) => onText('to', e.target));
+  $('inputLine1').addEventListener('input', (e) => onText('line1', e.target));
+  $('inputLine2').addEventListener('input', (e) => onText('line2', e.target));
+
+  // 字体 / 字号 / 颜色
+  $('selectFont').addEventListener('change', (e) => {
+    if (!FONTS[e.target.value]) return;
+    config.font = e.target.value;
+    applyTypography();
+    saveConfig();
+  });
+  $('rangeSize').addEventListener('input', (e) => {
+    config.fontSize = clamp(Math.round(Number(e.target.value) || 50), 28, 96);
+    $('sizeOut').textContent = String(config.fontSize);
+    applyTypography();
+    saveConfig();
+  });
+  $('inputColor').addEventListener('input', (e) => setColor(e.target.value));
+
+  // 散开 / 聚合
+  $('btnScatter').addEventListener('click', toggleScatter);
+
+  // 照片
+  $('inputPhoto').addEventListener('change', async (e) => {
+    // FileList 是实时的：先拷贝成数组，再清空 input，否则文件会丢失
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    await onPhotoFiles(files);
+  });
+
+  // 音乐
+  $('inputMusic').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    await onMusicFile(file);
+  });
+  $('btnMusicPlay').addEventListener('click', toggleMusic);
+  $('btnMusicRemove').addEventListener('click', removeMusic);
+  $('rangeVolume').addEventListener('input', (e) => {
+    volume = clamp(Number(e.target.value) / 100, 0, 1);
+    if (audio) audio.volume = volume;
+    try { localStorage.setItem('aurora.volume', String(volume)); } catch (err) { /* ignore */ }
+  });
+
+  // 手势
+  $('btnGesture').addEventListener('click', toggleGesture);
+  $('btnGestureStop').addEventListener('click', () => stopGesture());
+  $('btnGesture2').addEventListener('click', toggleGesture);
+
+  // 分享弹层
+  $('shareClose').addEventListener('click', closeShare);
+  $('shareCopy').addEventListener('click', copyShareUrl);
+  $('shareModal').addEventListener('pointerdown', (e) => {
+    if (e.target === $('shareModal')) closeShare();
+  });
+  $('shareUrl').addEventListener('focus', (e) => {
+    try { e.target.select(); } catch (err) { /* ignore */ }
+  });
+
+  // 点击面板外关闭（移动端与桌面一致）
+  document.addEventListener('pointerdown', (e) => {
+    const panel = $('panel');
+    if (!panel.classList.contains('open')) return;
+    const t = e.target;
+    if (panel.contains(t) || $('btnSettings').contains(t)) return;
+    if (t.closest && t.closest('#shareModal')) return;
+    closePanel();
+  });
+
+  // 键盘
+  window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    const tag = (t && t.tagName) || '';
+    const editing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable);
+    if (editing) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // 焦点在按钮上时，保留空格 / 回车的原生按钮激活行为
+    if (tag === 'BUTTON' && (e.code === 'Space' || e.key === 'Enter')) return;
+
+    const modalOpen = !$('shareModal').hidden;
+    if (e.key === 'Escape') {
+      if (modalOpen) { closeShare(); return; }
+      if ($('panel').classList.contains('open')) { closePanel(); return; }
+      if (gestureOn) { stopGesture(); return; }
+      return;
+    }
+    if (modalOpen) return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      toggleScatter();
+      return;
+    }
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === 'r') {
+      if (stage) stage.resetView();
+      showToast('视角已重置', 1500);
+    } else if (k === 'g') {
+      toggleGesture();
+    } else if (k === 's') {
+      e.preventDefault();
+      savePNG();
+    } else if (k === 'h') {
+      const hidden = document.body.classList.toggle('ui-hidden');
+      showToast(hidden ? '界面已隐藏 · 按 H 恢复' : '界面已显示', 1600);
+    } else if (/^[1-5]$/.test(k)) {
+      selectTheme(THEME_ORDER[Number(k) - 1]);
+    }
+  });
+
+  // 窗口尺寸变化
+  let resizeRaf = 0;
+  const onResize = () => {
+    cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(layout);
+  };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', () => setTimeout(onResize, 260));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+}
+
+function layout() {
+  if (!stage) return;
+  applyTypography();
+  const { top, bottom } = computeInsets();
+  stage.resize(window.innerWidth, window.innerHeight);
+  stage.setSafeArea(top, bottom);
+}
+
+// ------------------------------------------------------------------ 启动
+
+function detectMobile() {
+  return window.matchMedia('(pointer: coarse)').matches
+    || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || window.innerWidth <= 640;
+}
+
+function boot() {
+  const status = (text, pct) => {
+    if (typeof window.__auroraStatus === 'function') window.__auroraStatus(text, pct);
+  };
+
+  try {
+    status('正在读取你的定制…', 16);
+    config = loadConfig();
+    isMobile = detectMobile();
+
+    // 音量
+    try {
+      const v = Number(localStorage.getItem('aurora.volume'));
+      if (Number.isFinite(v) && v >= 0 && v <= 1) volume = v;
+    } catch (err) { /* ignore */ }
+    $('rangeVolume').value = String(Math.round(volume * 100));
+
+    buildThemeList();
+    buildFontOptions();
+    buildColorPresets();
+    bindEvents();
+    syncInputsFromConfig();
+    syncThemeChips();
+    applyThemeToUI(THEMES[config.theme]);
+    applyTypography();
+    updateScatterUI();
+
+    status('正在编译极光着色器…', 42);
+    stage = new AuroraStage($('scene'), {
+      theme: THEMES[config.theme],
+      isMobile,
+      onContextLost: () => showToast('图形上下文丢失，请刷新页面恢复', 5000),
+    });
+
+    status('正在点亮圣诞树…', 78);
+    // 开场：先以星云形态散开，再聚合成树
+    stage.snapScatter(1);
+    scatterState = 1;
+    updateScatterUI();
+
+    layout();
+    stage.start();
+  } catch (err) {
+    console.error(err);
+    const msg = /WebGL/i.test(String(err && err.message))
+      ? '无法启动 3D 渲染：请使用支持 WebGL2 的 Chrome / Edge / Safari，并确认已开启硬件加速'
+      : `场景初始化失败：${(err && err.message) || '未知错误'}`;
+    if (typeof window.__auroraFail === 'function') window.__auroraFail(msg);
+    return;
+  }
+
+  // 自动化验收与问题排查用的轻量调试接口（getState 只读；setScatter / savePNG / buildShareUrl 触发现有交互逻辑）
+  window.__AURORA__ = {
+    getState: () => ({
+      ready: !!(window.__AURORA_BOOT__ && window.__AURORA_BOOT__.ready),
+      theme: config.theme,
+      font: config.font,
+      fontSize: config.fontSize,
+      color: config.color,
+      line1: config.line1,
+      line2: config.line2,
+      to: config.to,
+      scatter: stage ? stage.scatter : null,
+      scatterTarget: stage ? stage.scatterTarget : null,
+      particles: stage ? stage.count : 0,
+      snow: stage ? stage.snow.geometry.attributes.position.count : 0,
+      photos: photos.length,
+      music: music ? music.name : null,
+      musicPaused: audio ? audio.paused : true,
+      gestureOn,
+      dpr: stage ? stage.dpr : 0,
+      qualityDrops: stage ? stage._dprDrops : 0,
+      size: [window.innerWidth, window.innerHeight],
+      view: stage ? {
+        theta: +stage.orbit.thetaTarget.toFixed(4),
+        elev: +stage.orbit.elevTarget.toFixed(4),
+        zoom: +stage.orbit.zoomTarget.toFixed(4),
+      } : null,
+    }),
+    setScatter: (v) => setScatterState(v),
+    savePNG,
+    buildShareUrl,
+  };
+
+  // 首次渲染两帧后收起加载层
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      status('极光已就绪', 100);
+      const loader = $('loader');
+      if (loader) loader.classList.add('done');
+      if (window.__AURORA_BOOT__) window.__AURORA_BOOT__.ready = true;
+
+      // 开场聚合
+      setTimeout(() => {
+        if (!stage) return;
+        setScatterState(0);
+      }, 1050);
+    });
+  });
+
+  // 异步恢复本机照片与音乐（不阻塞首屏）
+  restoreLocalMedia().catch((err) => console.warn('[restore]', err));
+
+  // 字体加载完成后重新排版一次（系统字体通常瞬时完成，作为兜底）
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      if (stage) {
+        applyTypography();
+        saveConfig();
+      }
+    }).catch(() => {});
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    // 页面隐藏时暂停手势循环以节省电量（不影响已设置的聚散状态）
+    if (document.hidden && gesture && gesture.active) {
+      gesture.stop();
+      gestureOn = false;
+      $('gestureCard').hidden = true;
+      syncGestureButtons();
+    }
+  });
+}
+
+boot();
