@@ -37,7 +37,7 @@
     <header class="greeting" id="greeting">
       <div class="eyebrow">
         <span class="eyebrow-line" aria-hidden="true"></span>
-        <span id="eyebrowText" dir="auto">FOR MAY · CHRISTMAS 2026</span>
+        <span id="eyebrowText" dir="auto">FOR DAYLIGHT · CHRISTMAS 2026</span>
         <span class="eyebrow-line" aria-hidden="true"></span>
       </div>
       <div class="bless-lines" id="blessLines">
@@ -71,13 +71,28 @@
       </div>
     </nav>
 
-    <!-- 桌面手势（纯享模式只保留 #pureGesture 按钮，编辑按钮与其它控件隐藏） -->
+    <!-- 纯享模式专用：左上角品牌 LOGO（与编辑页顶栏同一张横版透明底图） -->
+    <div id="pureBrand" class="pure-brand">
+      <img src="./assets/logo.png" alt="Daylight Furniture · Since 2007">
+    </div>
+
+    <!-- 纯享模式专用：右上角两个圆形图标按钮（音乐开关 / 手势互动），贴角放置不遮圣诞树 -->
+    <div id="pureTools" class="pure-tools" role="group" aria-label="Scene controls">
+      <button id="pureMusic" class="pure-tool pure-tool-music" type="button" hidden aria-label="Play or pause background music" aria-pressed="false" title="Background music">
+        <svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+        <span class="pt-slash" aria-hidden="true"></span>
+        <span class="sr-only" id="pureMusicLabel" dir="auto">Play Music</span>
+      </button>
+      <button id="pureGesture" class="pure-tool pure-tool-gesture" type="button" hidden aria-pressed="false" aria-label="Hand Gesture" title="Hand Gesture">
+        <span class="pt-emoji" aria-hidden="true">✋</span>
+        <span class="sr-only" id="pureGestureLabel" dir="auto">Hand Gesture</span>
+      </button>
+    </div>
+
+    <!-- 桌面手势（编辑页：左下角按钮 + 预览卡；纯享模式按钮在右上角 #pureTools，这里只保留摄像头预览卡） -->
     <section class="gesture-zone" id="gestureZone" aria-label="摄像头手势控制">
       <button id="btnGesture" class="gesture-btn" type="button">
         <span aria-hidden="true">✋</span> 开启手势控制
-      </button>
-      <button id="pureGesture" class="gesture-btn" type="button" hidden aria-pressed="false" aria-label="Hand Gesture" title="Hand Gesture">
-        <span aria-hidden="true">✋</span> <span id="pureGestureLabel">Hand Gesture</span>
       </button>
       <div class="gesture-card" id="gestureCard" hidden>
         <div class="gesture-video-wrap">
@@ -97,13 +112,7 @@
       <span id="scatterLabel" dir="auto">Scatter the Lights</span>
     </button>
 
-    <!-- 纯享模式专用：内置旋律开关（编辑界面与顶栏音乐按钮不出现，只留这一个音符） -->
-    <button id="pureMusic" class="pure-music" type="button" hidden aria-label="Play or pause background music" aria-pressed="false" title="Background music">
-      <span class="pm-icon" aria-hidden="true">♪</span>
-      <span class="pm-label" id="pureMusicLabel" dir="auto">Play Music</span>
-    </button>
-
-    <!-- 纯享模式专用：纯享页语言切换（默认英语，客户可在左下角自行切换） -->
+    <!-- 纯享模式专用：语言切换（默认英语，客户可在左下角自行切换） -->
     <div id="pureLangWrap" class="pure-lang" hidden>
       <button id="pureLang" class="pure-lang-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Language" title="Language">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/></svg>
@@ -135,7 +144,7 @@
           <h3><span>02</span>两行祝福<small>实时预览</small></h3>
           <label class="field">
             <span>收礼对象<em>显示在标题上方</em></span>
-            <input id="inputTo" type="text" maxlength="18" autocomplete="off" placeholder="如 May / 妈妈 / 团队">
+            <input id="inputTo" type="text" maxlength="18" autocomplete="off" placeholder="如 Daylight / 客户名 / 团队">
           </label>
           <label class="field">
             <span>第一行</span>
@@ -250,14 +259,14 @@
         <section class="share-block share-block-pure" aria-label="纯享版链接">
           <div class="share-block-head">
             <h3>纯享版 <span class="share-tag">发给客户</span></h3>
-            <p class="share-block-desc">客户打开后只有 <strong>3D 圣诞树、两行祝福、照片挂饰与内置背景音乐</strong>：可拖动旋转、双指 / 滚轮缩放、点底部按钮或空格让粒子散开与聚合，<strong>点树上的照片挂饰可放大预览</strong>；想用摄像头<strong>张开手掌散开、握拳聚合</strong>可点左下角手势按钮（按需授权，画面只在本机分析）；右下角音符可开关音乐。没有任何编辑、分享、存图入口，也改不了文字、主题与字体。</p>
+            <p class="share-block-desc">客户打开后只有 <strong>3D 圣诞树、两行祝福、照片挂饰与内置背景音乐</strong>：可拖动旋转、双指 / 滚轮缩放、点底部按钮或空格让粒子散开与聚合，<strong>点树上的照片挂饰可放大预览</strong>；左上角是品牌 LOGO，<strong>右上角两个小圆钮</strong>分别是音乐开关（斜杠＝静音中）与手势互动（张开手掌散开、握拳聚合，按需授权摄像头，画面只在本机分析），不挡圣诞树。没有任何编辑、分享、存图入口，也改不了文字、主题与字体。</p>
           </div>
           <div class="share-link-row">
             <input id="pureUrl" type="text" readonly aria-label="纯享版链接">
             <button id="pureCopy" class="btn-primary" type="button">复制纯享链接</button>
           </div>
           <p class="share-sub-note" id="pureMeta"></p>
-          <p class="share-sub-note">内置旋律随链接带走（客户首次触碰画面自动响起，右下角音符可暂停，或选「无音乐」）；上传的音频文件只在本机播放、不入链接。链接较长时请整段复制，不要手动截断。</p>
+          <p class="share-sub-note">内置旋律随链接带走（客户首次触碰画面自动响起，右上角音符可静音，或选「无音乐」）；上传的音频文件只在本机播放、不入链接。为把链接压到最短（整条 ≤ 8,000 字符，照片按预算自动逐档压缩，6 张全部保留），纯享链接默认不带照片以外的任何冗余参数，请整段复制，不要手动截断。</p>
           <p class="share-sub-note">纯享页按钮文案默认<strong>英语</strong>，客户可在左下角切换 15 种语言（English / 简体中文 / 繁體中文 / 日本語 / Tiếng Việt / Filipino / Español / Italiano / Français / Deutsch / Português / Nederlands / Polski / Русский / العربية）；想换默认语言，在「定制 → 纯享页语言」里选（链接会带上 lang 参数）。</p>
         </section>
 

@@ -35,7 +35,7 @@ let pureMode = false;
 let purePhotos = [];
 let pureLang = 'en'; // 纯享页界面语言：默认英语，客户可在左下角切换（15 种，见 PURE_LANG_ORDER）
 let photoPreviewIndex = -1; // 纯享页当前放大预览的照片下标
-const PURE_URL_MAX = 46000; // 控制在 4.6 万字符内，避免聊天软件截断超长链接
+const PURE_URL_MAX = 8000; // 整条纯享链接压到 8,000 字符内（原 4.6 万 → 1/6 左右），客户更容易点开
 
 // ------------------------------------------------------------------ 基础工具
 
@@ -84,6 +84,13 @@ function loadConfig() {
   try {
     saved = JSON.parse(localStorage.getItem('aurora.config') || 'null');
   } catch (err) { /* ignore */ }
+  // 旧版默认收礼对象是 May（眉题 FOR MAY）；本机缓存里若仍是旧默认，自动迁移成新默认 Daylight
+  if (saved && typeof saved === 'object' && saved.to === 'May'
+    && (saved.line1 === undefined || saved.line1 === '愿你的每一个冬夜')
+    && (saved.line2 === undefined || saved.line2 === '都有极光落在窗前')) {
+    saved = { ...saved, to: DEFAULT_CONFIG.to };
+    try { localStorage.setItem('aurora.config', JSON.stringify(saved)); } catch (err) { /* ignore */ }
+  }
   let cfg = sanitizeConfig(saved || {}, DEFAULT_CONFIG);
 
   const payload = decodeSharePayload(location.hash);
@@ -318,8 +325,8 @@ async function openShare() {
   if (config.lang && config.lang !== 'en' && PURE_LANGS[config.lang]) {
     pureMeta.push(`纯享页默认语言 ${PURE_LANGS[config.lang].name}`);
   }
-  pureMeta.push(pure.included ? `含 ${pure.included} 张照片挂饰（已压缩进链接）` : '未含照片挂饰');
-  pureMeta.push(`链接 ${pure.url.length.toLocaleString('en-US')} 字符`);
+  pureMeta.push(pure.included ? `含 ${pure.included} 张照片挂饰（已按 8,000 字符预算压缩进链接）` : '未含照片挂饰');
+  pureMeta.push(`超短链接 ${pure.url.length.toLocaleString('en-US')} 字符`);
   if (pure.dropped) pureMeta.push(`有 ${pure.dropped} 张照片因链接过长未写入，建议减少照片后重新生成`);
   $('pureMeta').textContent = pureMeta.join(' · ');
 
@@ -355,19 +362,32 @@ function closeShare() {
   $('shareModal').hidden = true;
 }
 
-function buildShareUrl() {
-  const base = location.href.split('#')[0];
-  return `${base}#${encodeShareConfig(config)}`;
+/** 分享用站点根地址：去掉 index.html 与查询串（目录地址可直接打开），让链接再短 10 个字符 */
+function shareBaseUrl() {
+  try {
+    const u = new URL(location.href);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return location.href.split('#')[0].split('?')[0];
+    let path = u.pathname.replace(/\/index\.html?$/i, '/');
+    if (!path.endsWith('/') && !/\.[a-z0-9]+$/i.test(path)) path += '/';
+    return `${u.origin}${path}`;
+  } catch (err) {
+    return location.href.split('#')[0].split('?')[0];
+  }
 }
 
-// 分享照片压缩档位：从清晰到省流逐级降低（默认 240px q0.62，单张约 5–8 千字符）。
-// 实测 6 张复杂照片按固定 240px 会超过 4.6 万字符预算、被舍弃到只剩 4 张；
-// 现在按链接总预算逐档微调，保证 6 张都能写进链接。
+function buildShareUrl() {
+  return `${shareBaseUrl()}#${encodeShareConfig(config)}`;
+}
+
+// 分享照片压缩档位：从清晰到省流逐级降低。
+// 纯享链接总预算 8,000 字符：单张能留多大就留多大（1–3 张时最高 176px），
+// 照片多时循环把「当前最占字符的那张」降一档，直到整条链接 ≤ 预算，6 张全部保留。
 const SHARE_PHOTO_STEPS = [
-  { size: 240, q: 0.62 }, { size: 240, q: 0.54 }, { size: 220, q: 0.56 }, { size: 220, q: 0.48 },
-  { size: 200, q: 0.52 }, { size: 200, q: 0.44 }, { size: 180, q: 0.47 }, { size: 180, q: 0.40 },
-  { size: 160, q: 0.44 }, { size: 160, q: 0.36 }, { size: 144, q: 0.40 }, { size: 128, q: 0.36 },
-  { size: 112, q: 0.32 }, { size: 96, q: 0.30 },
+  { size: 176, q: 0.62 }, { size: 168, q: 0.60 }, { size: 160, q: 0.58 }, { size: 152, q: 0.56 },
+  { size: 144, q: 0.56 }, { size: 136, q: 0.54 }, { size: 128, q: 0.52 }, { size: 120, q: 0.50 },
+  { size: 112, q: 0.48 }, { size: 104, q: 0.46 }, { size: 96, q: 0.44 }, { size: 88, q: 0.42 },
+  { size: 80, q: 0.40 }, { size: 72, q: 0.38 }, { size: 64, q: 0.36 }, { size: 56, q: 0.34 },
+  { size: 48, q: 0.32 }, { size: 40, q: 0.30 }, { size: 32, q: 0.28 },
 ];
 
 function loadShareImage(dataUrl) {
@@ -404,10 +424,9 @@ function encodeSharePhoto(img, step) {
   }
 }
 
-/** 生成纯享链接：mode=view；6 张照片全部尽量写入 hash，超预算时优先逐档压缩最占字符的照片 */
+/** 生成纯享链接：mode=view；照片按整条 ≤ PURE_URL_MAX 字符的预算自适应压缩，6 张全部尽量写入 */
 async function buildPureShareUrl() {
-  const base = location.href.split('#')[0];
-  const baseUrl = `${base}#${encodeShareConfig(config, { mode: 'view', photos: [] })}`;
+  const baseUrl = `${shareBaseUrl()}#${encodeShareConfig(config, { mode: 'view', photos: [] })}`;
   const urls = photos.slice(0, MAX_PHOTOS);
   if (!urls.length) return { url: baseUrl, included: 0, dropped: 0 };
 
@@ -1753,7 +1772,7 @@ function detectMobile() {
 
 // 品牌 logo 加载失败时退回 ✦ 单色标记，不影响页面其它功能
 function bindBrandLogoFallback() {
-  document.querySelectorAll('.brand-mark img, .loader-mark img').forEach((img) => {
+  document.querySelectorAll('.brand-mark img, .loader-mark img, .pure-brand img').forEach((img) => {
     const fallback = () => {
       const wrap = img.parentElement;
       if (wrap) wrap.classList.add('logo-fallback');

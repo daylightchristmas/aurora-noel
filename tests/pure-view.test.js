@@ -96,6 +96,16 @@ async function measureAudio(page, ms = 1500) {
     brand0.logo && brand0.nw === 859 && brand0.nh === 226 && /Daylight/.test(brand0.alt) && brand0.bg === 'rgba(0, 0, 0, 0)' && brand0.bgImg === 'none' && brand0.h >= 36 && brand0.h <= 48 && brand0.w > brand0.h * 3 && !brand0.fallback && /Daylight Furniture/.test(brand0.title),
     JSON.stringify(brand0));
 
+  const defTo = await page.evaluate(() => ({ to: document.getElementById('inputTo').value, eyebrow: document.getElementById('eyebrowText').textContent }));
+  check('E15b 可编辑版默认收礼对象为 Daylight（眉题 FOR DAYLIGHT，不再是 FOR MAY）', defTo.to === 'Daylight' && defTo.eyebrow === 'FOR DAYLIGHT · CHRISTMAS 2026', JSON.stringify(defTo));
+
+  // 旧默认 May 的本机缓存（祝福未改）自动迁移为 Daylight
+  await page.evaluate(() => localStorage.setItem('aurora.config', JSON.stringify({ theme: 'aurora', line1: '愿你的每一个冬夜', line2: '都有极光落在窗前', to: 'May', font: 'serif', fontSize: 50, color: '#eef8ff', bgm: 'snowfall', lang: 'en' })));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 90000 });
+  const mig = await page.evaluate(() => ({ to: document.getElementById('inputTo').value, eyebrow: document.getElementById('eyebrowText').textContent, savedTo: JSON.parse(localStorage.getItem('aurora.config') || '{}').to }));
+  check('E15c 本机缓存里若仍是旧默认 May（祝福未改）会自动迁移为 Daylight', mig.to === 'Daylight' && mig.eyebrow === 'FOR DAYLIGHT · CHRISTMAS 2026' && mig.savedTo === 'Daylight', JSON.stringify(mig));
+
   // 上照片
   await page.setInputFiles('#inputPhoto', [path.join(FIX, 'photo1.jpg'), path.join(FIX, 'photo2.jpg')]);
   await page.waitForFunction(() => window.__AURORA__.getState().photos === 2, null, { timeout: 20000 });
@@ -140,10 +150,10 @@ async function measureAudio(page, ms = 1500) {
   await page.screenshot({ path: path.join(OUT, '26-pure-share-modal.png') });
   const hash = pureUrl.slice(pureUrl.indexOf('#') + 1);
   check('E3 纯享链接带 mode=view 且含 2 张照片', /(^|&)mode=view(&|$)/.test(hash) && /(^|&)ph=/.test(hash), `len=${pureUrl.length}`);
-  check('E4 纯享链接还原定制内容（主题/祝福/字体/收件人）', hash.includes('theme=rose') && hash.includes('font=kai') && decodeURIComponent(hash).includes('圣诞快乐，阿聪') && hash.includes('to=Elena'), pureMeta);
-  check('E5 编辑版链接不带 mode/ph（保持原行为）', editUrl.includes('#v=1&theme=rose') && !editUrl.includes('mode=') && !editUrl.includes('ph='), `editLen=${editUrl.length}`);
+  check('E4 纯享链接还原定制内容（主题/字体/收件人原样，中文祝福用 * 紧凑编码比 URL 编码省一半）', hash.startsWith('theme=rose&') && hash.includes('font=kai') && /(^|&)l1=\*[A-Za-z0-9_-]+(&|$)/.test(hash) && /(^|&)l2=\*[A-Za-z0-9_-]+(&|$)/.test(hash) && /(^|&)to=Elena(&|$)/.test(hash), `${pureMeta} · head=${hash.slice(0, 48)}`);
+  check('E5 编辑版链接不带 mode/ph，且只写非默认字段（不写 v=1 / 默认主题 / 默认字号颜色）', editUrl.includes('#theme=rose&') && /[#&]to=Elena(&|$)/.test(editUrl) && /[#&]font=kai(&|$)/.test(editUrl) && !editUrl.includes('mode=') && !editUrl.includes('ph=') && !/[#&]v=1/.test(editUrl) && !editUrl.includes('size=50') && !editUrl.includes('color='), `editLen=${editUrl.length} · head=${editUrl.slice(editUrl.indexOf('#'), editUrl.indexOf('#') + 56)}`);
   check('E6 弹层仍明确说明照片/音乐不同步', noteText.includes('不会') && noteText.includes('随分享链接同步'));
-  check('E7 纯享链接长度在预算内', pureUrl.length <= 46000, `${pureUrl.length} chars`);
+  check('E7 纯享链接压缩到 8,000 字符预算内', pureUrl.length <= 8000 && pureUrl.slice(0, pureUrl.indexOf('#')).endsWith('/'), `${pureUrl.length} chars · base=${pureUrl.split('#')[0]}`);
   check('E11 纯享链接携带内置旋律 id（bgm=waltz）', /(^|&)bgm=waltz(&|$)/.test(hash), hash.slice(0, 120));
   check('E12 弹层注明纯享版含内置旋律「壁炉圆舞」', pureMeta.includes('壁炉圆舞'), pureMeta);
   check('E13 编辑版链接同样携带 bgm=waltz，但不带 mode/ph', editUrl.includes('bgm=waltz') && !editUrl.includes('mode=') && !editUrl.includes('ph='), '');
@@ -184,13 +194,34 @@ async function measureAudio(page, ms = 1500) {
   }));
   check('C21 纯享页默认英语：散开按钮 / 音乐按钮为英文，左下角显示语言按钮', cDefaultUi.label === 'Scatter the Lights' && cDefaultUi.music === 'Play Music' && cDefaultUi.lang === 'en' && cDefaultUi.langBtn === 'EN' && cDefaultUi.langShown, JSON.stringify(cDefaultUi));
 
-  // UI 隐藏检查（纯享模式只保留 3D 场景 + 聚散按钮 + 音乐 / 语言 / 手势 / 照片预览）
+  // UI 隐藏检查（纯享模式只保留 3D 场景 + 左上角 LOGO + 右上角音乐/手势 + 聚散 + 语言 + 照片预览）
   const vis = await cp.evaluate(() => {
     const disp = (sel) => { const el = document.querySelector(sel); if (!el) return 'missing'; const shown = el.checkVisibility ? el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true }) : (el.getClientRects().length > 0); return shown ? 'visible' : 'hidden'; };
-    return { topbar: disp('.topbar'), hint: disp('.hint-bar'), gesture: disp('.gesture-zone'), editGestureBtn: disp('#btnGesture'), pureGesture: disp('#pureGesture'), lightbox: disp('#photoLightbox'), panel: disp('#panel'), shareBtn: disp('#btnShare'), saveBtn: disp('#btnSave'), musicBtn: disp('#btnMusic'), settingsBtn: disp('#btnSettings'), scatter: disp('#btnScatter'), greet: disp('#greeting'), toast: disp('#toast') };
+    const rect = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+    const hit = (a, b) => !!(a && b) && !(a.r <= b.l || a.l >= b.r || a.b <= b.t || a.t >= b.b);
+    const brand = rect('#pureBrand'), tools = rect('#pureTools'), music = rect('#pureMusic'), gesture = rect('#pureGesture'), lang = rect('#pureLangWrap'), scatter = rect('#btnScatter'), greet = rect('#greeting'), card = rect('#gestureCard');
+    const img = document.querySelector('#pureBrand img');
+    return {
+      topbar: disp('.topbar'), hint: disp('.hint-bar'), card: disp('#gestureCard'), editGestureBtn: disp('#btnGesture'), pureGesture: disp('#pureGesture'), lightbox: disp('#photoLightbox'), panel: disp('#panel'), shareBtn: disp('#btnShare'), saveBtn: disp('#btnSave'), musicBtn: disp('#btnMusic'), settingsBtn: disp('#btnSettings'), scatter: disp('#btnScatter'), greet: disp('#greeting'), toast: disp('#toast'),
+      brand: disp('#pureBrand'), tools: disp('#pureTools'), pureMusic: disp('#pureMusic'), pureLang: disp('#pureLangWrap'),
+      img: img ? { ok: img.complete && img.naturalWidth === 859 && img.naturalHeight === 226, alt: img.alt, src: (img.getAttribute('src') || '') } : null,
+      r: { brand, tools, music, gesture, lang, scatter, greet, card },
+      overlap: { toolsGreet: hit(tools, greet), brandGreet: hit(brand, greet), musicGesture: hit(music, gesture), toolsScatter: hit(tools, scatter), brandTools: hit(brand, tools) },
+      vw: window.innerWidth, vh: window.innerHeight,
+    };
   });
-  check('C3 顶栏/设置/分享/存图/编辑手势/提示条全部隐藏；纯享页自己的手势按钮可见、照片预览默认隐藏', ['topbar', 'hint', 'editGestureBtn', 'panel', 'shareBtn', 'saveBtn', 'musicBtn', 'settingsBtn'].every((k) => vis[k] === 'hidden') && vis.pureGesture === 'visible' && vis.gesture === 'visible' && vis.lightbox === 'hidden', JSON.stringify(vis));
-  check('C4 保留圣诞树、祝福、底部聚散按钮与纯享手势按钮', vis.scatter !== 'hidden' && vis.greet !== 'hidden' && vis.pureGesture === 'visible');
+  check('C3 顶栏/设置/分享/存图/编辑手势/提示条全部隐藏；纯享页 LOGO、音乐、手势按钮可见，手势预览卡与照片预览默认隐藏',
+    ['topbar', 'hint', 'editGestureBtn', 'panel', 'shareBtn', 'saveBtn', 'musicBtn', 'settingsBtn'].every((k) => vis[k] === 'hidden') && vis.pureGesture === 'visible' && vis.pureMusic === 'visible' && vis.brand === 'visible' && vis.tools === 'visible' && vis.card === 'hidden' && vis.lightbox === 'hidden', JSON.stringify({ ...vis, r: undefined, img: undefined }));
+  check('C4 保留圣诞树、祝福、底部聚散按钮与语言按钮', vis.scatter !== 'hidden' && vis.greet !== 'hidden' && vis.pureLang === 'visible');
+  const rB = vis.r.brand, rT = vis.r.tools, rM = vis.r.music, rG = vis.r.gesture;
+  check('C43 纯享页左上角显示 Daylight 横版透明 LOGO（859×226 加载成功、位于左上角且在祝福上方，不挡树）',
+    !!vis.img && vis.img.ok && /Daylight/.test(vis.img.alt) && rB.l < 60 && rB.t < 60 && rB.b <= vis.r.greet.t + 1 && rB.w > rB.h * 3 && rB.h >= 30 && rB.h <= 48 && !vis.overlap.brandGreet, JSON.stringify({ img: vis.img, rB, greetTop: Math.round(vis.r.greet.t) }));
+  check('C44 音乐静音与手势按钮移到右上角（两个 44px 圆形图标钮，在祝福上方，不压圣诞树 / 不压聚散与语言按钮）',
+    rT.r >= vis.vw - 60 && rT.t < 60 && rT.b <= vis.r.greet.t + 1 && rT.r <= vis.vw + 1
+    && Math.abs(rM.w - 44) < 1 && Math.abs(rM.h - 44) < 1 && Math.abs(rG.w - 44) < 1 && Math.abs(rG.h - 44) < 1
+    && rM.w <= 48 && rG.w <= 48
+    && !vis.overlap.musicGesture && !vis.overlap.toolsGreet && !vis.overlap.toolsScatter && !vis.overlap.brandTools,
+    JSON.stringify({ rT, rM, rG, overlap: vis.overlap, greetTop: Math.round(vis.r.greet.t), vw: vis.vw }));
 
   // 交互：按钮散开
   await cp.click('#btnScatter');
@@ -199,14 +230,17 @@ async function measureAudio(page, ms = 1500) {
   await cp.screenshot({ path: path.join(OUT, '28-pure-customer-scattered.png') });
   check('C5 客户可点击按钮让粒子散开', true);
   await cp.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
-  const cBgmOn = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, cls: document.getElementById('pureMusic').className }));
-  check('C16 客户首次触碰画面后内置旋律自动响起', cBgmOn.playing === true && cBgmOn.label === 'Pause Music' && /playing/.test(cBgmOn.cls), JSON.stringify(cBgmOn));
+  await cp.waitForFunction(() => getComputedStyle(document.querySelector('#pureMusic .pt-slash')).opacity === '0', null, { timeout: 5000 }).catch(() => {});
+  const cBgmOn = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, cls: document.getElementById('pureMusic').className, slash: getComputedStyle(document.querySelector('#pureMusic .pt-slash')).opacity }));
+  check('C16 客户首次触碰画面后内置旋律自动响起（右上角音符亮起、静音斜杠淡出）', cBgmOn.playing === true && cBgmOn.label === 'Pause Music' && /playing/.test(cBgmOn.cls) && cBgmOn.slash === '0', JSON.stringify(cBgmOn));
   const cAudio = await measureAudio(cp, 1600);
   check('C20 客户触碰后音频总线确有输出（AudioContext 运行中且 RMS>0.005）', cAudio.state === 'running' && cAudio.rms > 0.005, JSON.stringify(cAudio));
   await cp.click('#pureMusic');
   await cp.waitForTimeout(500);
-  const cBgmOff = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, scatterTarget: window.__AURORA__.getState().scatterTarget }));
-  check('C17 点击右下角音符可暂停音乐且不影响树的散开状态', cBgmOff.playing === false && cBgmOff.label === 'Play Music' && cBgmOff.scatterTarget === 1, JSON.stringify(cBgmOff));
+  // 软件渲染下 CSS 过渡按帧推进，等斜杠淡入完成再取计算值
+  await cp.waitForFunction(() => getComputedStyle(document.querySelector('#pureMusic .pt-slash')).opacity === '1', null, { timeout: 5000 }).catch(() => {});
+  const cBgmOff = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, scatterTarget: window.__AURORA__.getState().scatterTarget, slash: getComputedStyle(document.querySelector('#pureMusic .pt-slash')).opacity }));
+  check('C17 点击右上角音符可静音（斜杠出现）且不影响树的散开状态', cBgmOff.playing === false && cBgmOff.label === 'Play Music' && cBgmOff.scatterTarget === 1 && cBgmOff.slash === '1', JSON.stringify(cBgmOff));
   await cp.click('#pureMusic');
   await cp.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
   check('C18 再次点击音符可继续播放', (await cp.evaluate(() => window.__AURORA__.getState().bgmPlaying)) === true);
@@ -398,8 +432,8 @@ async function measureAudio(page, ms = 1500) {
   const ph6Raw = (pure6Hash.match(/(?:^|&)ph=([^&]*)/) || [])[1] || '';
   const ph6Tokens = ph6Raw ? ph6Raw.split('.') : [];
   await page.screenshot({ path: path.join(OUT, '33-pure-share-6-photos.png') });
-  check('E20b 6 张高细节照片全部写入纯享链接（不再因超长只保留 4 张），链接仍在 4.6 万字符预算内',
-    ph6Tokens.length === 6 && ph6Tokens.every((t) => /^[A-Za-z0-9_-]{80,}$/.test(t)) && pure6Url.length <= 46000 && pure6Url.length > 20000 && /含 6 张照片挂饰/.test(pure6Meta) && !/未写入/.test(pure6Meta),
+  check('E20b 6 张高细节照片全部写入纯享链接，整条链接压到 8,000 字符以内（原 4.5 万）',
+    ph6Tokens.length === 6 && ph6Tokens.every((t) => /^[A-Za-z0-9_-]{80,}$/.test(t)) && pure6Url.length <= 8000 && pure6Url.length > 4000 && /含 6 张照片挂饰/.test(pure6Meta) && /超短链接/.test(pure6Meta) && !/未写入/.test(pure6Meta),
     JSON.stringify({ len: pure6Url.length, tokens: ph6Tokens.map((t) => t.length), meta: pure6Meta }));
   await page.click('#shareClose');
 
@@ -473,6 +507,9 @@ async function measureAudio(page, ms = 1500) {
       scatterTarget: window.__AURORA__.getState().scatterTarget,
     };
   });
+  // 软件渲染下淡入动画较慢，等预览层完全不透明再截图
+  await sixp.waitForFunction(() => getComputedStyle(document.getElementById('photoLightbox')).opacity === '1', null, { timeout: 5000 }).catch(() => {});
+  await sixp.waitForTimeout(300);
   await sixp.screenshot({ path: path.join(OUT, '36-pure-customer-photo-preview.png') });
   check('C35 轻点树上照片挂饰打开放大预览（显示链接内原图 data:image/jpeg、含英文提示与关闭 aria，图片在视口内）',
     preview.open && preview.state === true && preview.src === 'data:image/jpeg;base64,' && preview.nw > 0 && preview.nh > 0 && preview.alt === 'Photo gift' && preview.hint === 'Tap anywhere to close' && preview.closeLabel === 'Close photo preview' && preview.inView && Math.max(preview.rect[0], preview.rect[1]) >= 190,
@@ -542,19 +579,33 @@ async function measureAudio(page, ms = 1500) {
   await mp.screenshot({ path: path.join(OUT, '29-pure-customer-mobile.png') });
   const ms = await mp.evaluate(() => ({ pure: window.__AURORA__.getState().pure, sw: document.documentElement.scrollWidth, iw: window.innerWidth, topbar: getComputedStyle(document.querySelector('.topbar')).display, scatter: getComputedStyle(document.getElementById('btnScatter')).display, greet: document.getElementById('line1').textContent }));
   check('C13 移动端纯享：无顶栏、无溢出、按钮可见、文字还原', ms.pure && ms.sw <= ms.iw && ms.topbar === 'none' && ms.scatter !== 'none' && ms.greet === '圣诞快乐，阿聪', JSON.stringify(ms));
-  const mMusic = await mp.evaluate(() => { const b = document.getElementById('pureMusic'); const r = b.getBoundingClientRect(); const s = document.getElementById('btnScatter').getBoundingClientRect(); return { bgm: window.__AURORA__.getState().bgm, shown: b.checkVisibility ? b.checkVisibility({ checkVisibilityCSS: true }) : r.width > 0, overlap: !(r.right <= s.left || r.left >= s.right || r.bottom <= s.top || r.top >= s.bottom), inView: r.right <= window.innerWidth + 1 && r.left >= -1, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }; });
-  check('C19 移动端纯享也显示音符按钮且不与散开按钮重叠', mMusic.bgm === 'waltz' && mMusic.shown && !mMusic.overlap && mMusic.inView, JSON.stringify(mMusic));
-  const mGesture = await mp.evaluate(() => {
-    const rect = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
-    const hit = (a, b) => !(a.r <= b.l || a.l >= b.r || a.b <= b.t || a.t >= b.b);
-    const g = rect(document.getElementById('pureGesture'));
-    const s = rect(document.getElementById('btnScatter'));
-    const mu = rect(document.getElementById('pureMusic'));
-    const lg = rect(document.getElementById('pureLang'));
-    const btn = document.getElementById('pureGesture');
-    return { shown: btn.checkVisibility ? btn.checkVisibility({ checkVisibilityCSS: true }) : g.w > 0, label: document.getElementById('pureGestureLabel').textContent, inView: g.l >= -1 && g.r <= window.innerWidth + 1 && g.b <= window.innerHeight + 1, overlap: hit(g, s) || hit(g, mu) || hit(g, lg), rect: [Math.round(g.l), Math.round(g.t), Math.round(g.w), Math.round(g.h)] };
+  const mLayout = await mp.evaluate(() => {
+    const rect = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+    const hit = (a, b) => !!(a && b) && !(a.r <= b.l || a.l >= b.r || a.b <= b.t || a.t >= b.b);
+    const brand = rect('#pureBrand'), tools = rect('#pureTools'), music = rect('#pureMusic'), gesture = rect('#pureGesture'), lang = rect('#pureLangWrap'), scatter = rect('#btnScatter'), greet = rect('#greeting');
+    const img = document.querySelector('#pureBrand img');
+    const gb = document.getElementById('pureGesture');
+    return {
+      bgm: window.__AURORA__.getState().bgm,
+      musicShown: !!music && music.w > 0, gestureShown: gb.checkVisibility ? gb.checkVisibility({ checkVisibilityCSS: true }) : !!gesture && gesture.w > 0,
+      gestureLabel: document.getElementById('pureGestureLabel').textContent,
+      brandOk: !!img && img.complete && img.naturalWidth === 859 && img.naturalHeight === 226,
+      r: { brand, tools, music, gesture, lang, scatter, greet },
+      hits: { brandTools: hit(brand, tools), toolsGreet: hit(tools, greet), brandGreet: hit(brand, greet), musicGesture: hit(music, gesture), musicScatter: hit(music, scatter), gestureScatter: hit(gesture, scatter), musicLang: hit(music, lang), gestureLang: hit(gesture, lang), langScatter: hit(lang, scatter) },
+      iw: window.innerWidth, ih: window.innerHeight,
+    };
   });
-  check('C20b 移动端纯享显示手势按钮且不与散开 / 音乐 / 语言按钮重叠', mGesture.shown && mGesture.label === 'Hand Gesture' && mGesture.inView && !mGesture.overlap, JSON.stringify(mGesture));
+  const mT = mLayout.r.tools, mB = mLayout.r.brand;
+  check('C19 移动端纯享：LOGO 在左上角、音乐 / 手势圆钮在右上角（都在祝福上方，不挡树，不互相重叠也不压散开 / 语言按钮）',
+    mLayout.bgm === 'waltz' && mLayout.musicShown && mLayout.gestureShown && mLayout.gestureLabel === 'Hand Gesture' && mLayout.brandOk
+    && mB.l >= -1 && mB.t >= -1 && mB.b <= mLayout.r.greet.t + 1 && mB.w > mB.h * 3 && mB.h >= 24 && mB.h <= 34
+    && mT.r <= mLayout.iw + 1 && mT.l >= mLayout.iw * 0.6 && mT.t >= -1 && mT.b <= mLayout.r.greet.t + 1
+    && Math.abs(mLayout.r.music.w - 40) < 1 && Math.abs(mLayout.r.gesture.w - 40) < 1
+    && Object.values(mLayout.hits).every((v) => !v),
+    JSON.stringify({ ...mLayout, r: undefined, greetTop: Math.round(mLayout.r.greet.t) }));
+  check('C20b 移动端纯享：底部只剩聚散按钮与语言按钮，二者不重叠且都在视口内',
+    mLayout.r.scatter.b <= mLayout.ih + 1 && mLayout.r.lang.b <= mLayout.ih + 1 && mLayout.r.lang.r <= mLayout.iw + 1 && !mLayout.hits.langScatter,
+    JSON.stringify({ scatter: mLayout.r.scatter, lang: mLayout.r.lang, ih: mLayout.ih }));
 
   check('C14 纯享页面全程无 JS 报错', cerrs.length === 0, cerrs.slice(0, 2).join(' | '));
   check('E8 编辑页面全程无 JS 报错', errs.length === 0, errs.slice(0, 2).join(' | '));

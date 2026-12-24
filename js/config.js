@@ -497,7 +497,7 @@ export const DEFAULT_CONFIG = {
   theme: 'aurora',
   line1: '愿你的每一个冬夜',
   line2: '都有极光落在窗前',
-  to: 'May',
+  to: 'Daylight',
   font: 'serif',
   fontSize: 50,
   color: '#eef8ff',
@@ -554,22 +554,54 @@ export function compactPhotoToToken(dataUrl) {
   return toBase64Url(m[1]);
 }
 
+// 文案压缩：ASCII 短文本直接写；中文等非 ASCII 文本写成 * + base64url(UTF-8)。
+// 中文 1 字约 3 个字符（而不是 URL 编码的 9 个），链接更短；* 不在 ASCII 明文白名单里，不会与普通文本冲突。
+const shareTextEncoder = new TextEncoder();
+const shareTextDecoder = new TextDecoder();
+
+function packText(value) {
+  const s = typeof value === 'string' ? value : '';
+  if (!s) return '';
+  if (/^[A-Za-z0-9 ._-]+$/.test(s)) return s;
+  let bin = '';
+  for (const b of shareTextEncoder.encode(s)) bin += String.fromCharCode(b);
+  const packed = '*' + toBase64Url(btoa(bin));
+  const rawLen = new URLSearchParams({ x: s }).toString().length - 2;
+  return packed.length < rawLen ? packed : s;
+}
+
+function unpackText(value) {
+  const s = typeof value === 'string' ? value : '';
+  if (s[0] !== '*') return s;
+  const body = s.slice(1);
+  if (!/^[A-Za-z0-9_-]+$/.test(body)) return s;
+  try {
+    const bin = atob(fromBase64Url(body));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return shareTextDecoder.decode(bytes);
+  } catch (err) {
+    return s;
+  }
+}
+
 /**
  * 生成分享用的 hash 参数（不含 #）
+ * 链接最短原则：只写非默认字段（主题/字体/字号/颜色是默认值就不写）、文案用 packText 压缩；
+ * 缺省字段在 decodeSharePayload 里按默认值补齐，旧链接（带 v=1 与全部字段）仍可正常解析。
  * @param {object} config
  * @param {{ mode?: 'view', photos?: string[] }} [opts] view = 纯享模式（客户只可互动）；photos 为压缩后的 JPEG dataURL
  */
 export function encodeShareConfig(config, opts = {}) {
   const p = new URLSearchParams();
-  p.set('v', '1');
-  p.set('theme', config.theme);
-  p.set('l1', config.line1);
-  p.set('l2', config.line2);
-  p.set('to', config.to);
-  p.set('font', config.font);
-  p.set('size', String(config.fontSize));
-  p.set('color', config.color.replace('#', ''));
-  // 内置旋律只写 id，客户打开即可播放；'' 或不认识的值不写
+  if (config.theme && config.theme !== DEFAULT_CONFIG.theme) p.set('theme', config.theme);
+  if (config.line1) p.set('l1', packText(config.line1));
+  if (config.line2) p.set('l2', packText(config.line2));
+  if (config.to) p.set('to', packText(config.to));
+  if (config.font && config.font !== DEFAULT_CONFIG.font) p.set('font', config.font);
+  if (Number(config.fontSize) !== DEFAULT_CONFIG.fontSize) p.set('size', String(config.fontSize));
+  const color = normalizeHex(config.color);
+  if (color && color !== DEFAULT_CONFIG.color) p.set('color', color.slice(1));
+  // 内置旋律只写 id，客户打开即可播放；'' 或不认识的值不写（缺省 bgm 仍表示无音乐，保持旧链接语义）
   if (BGM_TRACKS[config.bgm]) p.set('bgm', config.bgm);
   // 纯享页默认语言：默认英语不写参数（旧链接也按英语）；非英语才带 lang
   if (config.lang && config.lang !== 'en' && PURE_LANGS[config.lang]) p.set('lang', config.lang);
@@ -589,13 +621,13 @@ export function decodeSharePayload(hash) {
   if (!hash || hash.length < 2) return null;
   try {
     const p = new URLSearchParams(hash.replace(/^#/, ''));
-    const theme = p.get('theme');
-    if (!theme || !THEMES[theme]) return null;
+    const theme = p.get('theme') || DEFAULT_CONFIG.theme;
+    if (!THEMES[theme]) return null;
     const raw = {
       theme,
-      line1: p.get('l1') ?? '',
-      line2: p.get('l2') ?? '',
-      to: p.get('to') ?? '',
+      line1: unpackText(p.get('l1') ?? ''),
+      line2: unpackText(p.get('l2') ?? ''),
+      to: unpackText(p.get('to') ?? ''),
       font: p.get('font') ?? DEFAULT_CONFIG.font,
       fontSize: p.get('size') ?? DEFAULT_CONFIG.fontSize,
       color: p.get('color') ?? DEFAULT_CONFIG.color,

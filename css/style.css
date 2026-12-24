@@ -965,59 +965,143 @@ input[type="range"]::-moz-range-thumb {
   background: var(--line);
 }
 
-/* 纯享模式：右下角内置旋律开关（只有选了内置旋律才显示） */
-.pure-music {
+/* 纯享模式：左上角品牌 LOGO（横版透明底，与编辑页顶栏同图），不遮圣诞树 */
+.pure-brand { display: none; }
+body.pure .pure-brand {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  z-index: 25;
+  top: calc(14px + env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.4));
+}
+.pure-brand img { display: block; height: 100%; width: auto; max-width: none; object-fit: contain; }
+.pure-brand.logo-fallback {
+  padding: 0 14px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  filter: none;
+}
+.pure-brand.logo-fallback::before { content: '✦ DAYLIGHT'; }
+.pure-brand.logo-fallback img { display: none; }
+
+/* 纯享模式：右上角两个圆形图标按钮（音乐开关 / 手势互动），贴角放置不遮圣诞树 */
+.pure-tools { display: none; }
+body.pure .pure-tools {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 29;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pure-tool {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  width: 44px;
   height: 44px;
-  padding: 0 15px 0 13px;
-  border-radius: 999px;
+  padding: 0;
+  border-radius: 50%;
   border: 1px solid color-mix(in srgb, #ffffff 28%, transparent);
   background: rgba(7, 20, 36, 0.62);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   color: rgba(236, 247, 255, 0.9);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
-  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
-.pure-music:hover {
+.pure-tool:hover {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   background: rgba(10, 28, 48, 0.74);
 }
-.pure-music:active { transform: scale(0.96); }
-.pure-music .pm-icon {
-  font-size: 14px;
-  line-height: 1;
-  color: var(--accent);
-  text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+.pure-tool:active { transform: scale(0.94); }
+.pure-tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pure-tool .pt-icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: rgba(236, 247, 255, 0.86);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.2s ease;
 }
-.pure-music.playing {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  color: #ffffff;
+.pure-tool .pt-emoji { font-size: 18px; line-height: 1; filter: saturate(0.92); }
+/* 静音标识：暂停时在音符上画一道斜杠；播放时斜杠淡出，音符呼吸发光 */
+.pure-tool .pt-slash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 25px;
+  height: 1.8px;
+  border-radius: 2px;
+  background: rgba(236, 247, 255, 0.78);
+  box-shadow: 0 0 0 2px rgba(7, 20, 36, 0.6);
+  transform: translate(-50%, -50%) rotate(-45deg);
+  transition: opacity 0.2s ease;
 }
-.pure-music.playing .pm-icon { animation: pm-breathe 1.5s ease-in-out infinite; }
+.pure-tool-music.playing {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, rgba(7, 20, 36, 0.7));
+}
+.pure-tool-music.playing .pt-icon {
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 60%, transparent));
+  animation: pm-breathe 1.5s ease-in-out infinite;
+}
+.pure-tool-music.playing .pt-slash { opacity: 0; }
+.pure-tool-gesture.on {
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  background: color-mix(in srgb, var(--accent) 22%, rgba(7, 20, 36, 0.72));
+  box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 26%, transparent);
+}
 @keyframes pm-breathe {
   0%, 100% { transform: scale(1); opacity: 0.85; }
-  50% { transform: scale(1.22); opacity: 1; }
+  50% { transform: scale(1.16); opacity: 1; }
 }
 @media (max-width: 640px) {
-  .pure-music {
-    right: max(12px, env(safe-area-inset-right));
-    bottom: calc(68px + env(safe-area-inset-bottom));
-    height: 40px;
-    padding: 0 12px 0 11px;
-    font-size: 11px;
+  body.pure .pure-brand {
+    top: calc(11px + env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    height: 28px;
   }
+  body.pure .pure-tools {
+    top: calc(11px + env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    gap: 8px;
+  }
+  .pure-tool { width: 40px; height: 40px; }
+  .pure-tool .pt-icon { width: 18px; height: 18px; }
+  .pure-tool .pt-emoji { font-size: 17px; }
+  .pure-tool .pt-slash { width: 22px; }
+}
+
+/* 仅供读屏 / 测试读取的文本（视觉上隐藏，不占位） */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* 纯享模式：左下角语言切换（默认英语，客户可切换 6 种语言） */
@@ -1348,27 +1432,24 @@ body.pure .panel,
 body.pure .modal {
   display: none !important;
 }
-/* 纯享页左下角：手势按钮在语言按钮上方（移动端放左侧、与右下角音符同高） */
+/* 纯享页：手势摄像头预览卡挂在右上角工具正下方（按钮在 #pureTools 里），不遮圣诞树 */
 body.pure .gesture-zone {
   display: flex !important;
-  flex-direction: column-reverse;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  z-index: 27;
+  flex-direction: column;
+  align-items: flex-end;
+  left: auto;
+  right: max(18px, env(safe-area-inset-right));
+  top: calc(72px + env(safe-area-inset-top));
+  bottom: auto;
+  z-index: 23;
+  pointer-events: none;
 }
-#pureGesture { height: 40px; padding: 0 15px 0 13px; font-size: 12px; }
-#pureGesture.on {
-  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
-  background: color-mix(in srgb, var(--accent) 22%, rgba(7, 20, 36, 0.72));
-  color: #ffffff;
-  box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 26%, transparent);
-}
+body.pure .gesture-zone .gesture-card { pointer-events: auto; }
 @media (max-width: 640px) {
   body.pure .gesture-zone {
-    left: max(12px, env(safe-area-inset-left));
-    bottom: calc(68px + env(safe-area-inset-bottom));
+    right: max(12px, env(safe-area-inset-right));
+    top: calc(62px + env(safe-area-inset-top));
   }
-  #pureGesture { height: 40px; padding: 0 12px 0 10px; font-size: 11px; }
   body.pure .gesture-zone .gesture-card { width: min(212px, calc(100vw - 24px)); }
 }
 body.pure .scatter-btn { opacity: 0.9; }
@@ -1494,7 +1575,9 @@ body.pure .scatter-btn:hover { opacity: 1; }
 .ui-hidden .topbar,
 .ui-hidden .greeting,
 .ui-hidden .gesture-zone,
-.ui-hidden .pure-music,
+.ui-hidden .pure-tools,
+.ui-hidden .pure-brand,
+.ui-hidden .pure-lang,
 .ui-hidden .scatter-btn,
 .ui-hidden .hint-bar,
 .ui-hidden .panel,
@@ -1596,7 +1679,7 @@ body.pure .scatter-btn:hover { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loader-mark, .loader-bar i, .icon-btn.playing svg, .pure-music.playing .pm-icon { animation: none; }
+  .loader-mark, .loader-bar i, .icon-btn.playing svg, .pure-tool-music.playing .pt-icon { animation: none; }
   .panel, .modal-card, .icon-btn, .scatter-btn { transition-duration: 0.01s; }
 }
 

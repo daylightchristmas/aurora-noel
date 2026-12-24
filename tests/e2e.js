@@ -288,7 +288,7 @@ async function setRange(page, selector, value) {
     await sleep(350);
     await page.screenshot({ path: path.join(SHOTS, '11-desktop-share-modal.png') });
     const shareUrl = await page.inputValue('#shareUrl');
-    check('A25 生成分享链接（含 hash 参数）', /#v=1&theme=aurora/.test(shareUrl) && shareUrl.includes('font=kai') && shareUrl.includes('size=64'), shareUrl.slice(shareUrl.indexOf('#')));
+    check('A25 生成分享链接（超短 hash：只写非默认字段，中文文案压缩，不再写 v=1 与默认主题/字号/颜色）', /font=kai/.test(shareUrl) && /size=64/.test(shareUrl) && /color=ffe2ad/.test(shareUrl) && /[#&]to=\*[A-Za-z0-9_-]+/.test(shareUrl) && !/[#&]v=1/.test(shareUrl) && !/theme=/.test(shareUrl) && !shareUrl.includes('ph='), shareUrl.slice(shareUrl.indexOf('#')));
     const noteText = await page.locator('#shareModal .modal-note').innerText();
     check('A26 分享弹层明确说明照片/音乐不同步', noteText.includes('不会') && noteText.includes('随分享链接同步'));
     await page.click('#shareClose');
