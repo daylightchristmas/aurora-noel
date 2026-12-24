@@ -12,6 +12,45 @@ fs.mkdirSync(OUT, { recursive: true });
 const results = [];
 const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
 
+// 音频探针：在页面里包住 AudioContext 并在输出端挂一个 AnalyserNode，
+// 用来验证“真的有声音输出”，而不只是 bgmPlaying 标志为 true（曾因默认音量为 0 全程静音）。
+function audioProbeInit() {
+  const RealAC = window.AudioContext || window.webkitAudioContext;
+  if (!RealAC) return;
+  class ProbeAC extends RealAC { constructor(...a) { super(...a); window.__probeCtx = this; } }
+  window.AudioContext = ProbeAC;
+  const origConnect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (dest, ...rest) {
+    const r = origConnect.call(this, dest, ...rest);
+    try {
+      if (window.__probeCtx && dest === window.__probeCtx.destination) {
+        if (!window.__audioTap) { window.__audioTap = window.__probeCtx.createAnalyser(); window.__audioTap.fftSize = 2048; }
+        if (this !== window.__audioTap) origConnect.call(this, window.__audioTap);
+      }
+    } catch (e) { /* ignore */ }
+    return r;
+  };
+}
+
+async function measureAudio(page, ms = 1500) {
+  return page.evaluate(async (ms) => {
+    const ctx = window.__probeCtx;
+    const tap = window.__audioTap;
+    if (!ctx || !tap) return { state: 'no-ctx', rms: 0, peak: 0 };
+    const buf = new Float32Array(tap.fftSize);
+    let peak = 0, sum = 0, n = 0;
+    const t0 = performance.now();
+    await new Promise((res) => {
+      const id = setInterval(() => {
+        tap.getFloatTimeDomainData(buf);
+        for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > peak) peak = v; sum += v * v; n++; }
+        if (performance.now() - t0 > ms) { clearInterval(id); res(); }
+      }, 40);
+    });
+    return { state: ctx.state, rms: Number(Math.sqrt(sum / Math.max(1, n)).toFixed(4)), peak: Number(peak.toFixed(4)) };
+  }, ms);
+}
+
 (async () => {
   const browser = await chromium.launch({
     executablePath: CHROME, headless: true,
@@ -28,6 +67,8 @@ const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }
   await page.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 90000 });
   const st0 = await page.evaluate(() => window.__AURORA__.getState());
   check('E1 普通版默认不是纯享模式', st0.pure === false && st0.mode === 'edit', JSON.stringify({ pure: st0.pure, mode: st0.mode }));
+  const vol0 = await page.evaluate(() => ({ slider: document.getElementById('rangeVolume').value, saved: localStorage.getItem('aurora.volume') }));
+  check('E14 首次打开默认音量不是 0（避免内置旋律 / 背景音乐全局静音）', Number(vol0.slider) > 0 && vol0.saved === null, JSON.stringify(vol0));
 
   // 上照片
   await page.setInputFiles('#inputPhoto', [path.join(FIX, 'photo1.jpg'), path.join(FIX, 'photo2.jpg')]);
@@ -79,6 +120,7 @@ const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }
   cp.on('pageerror', (e) => cerrs.push(String(e)));
   cp.on('console', (m) => { if (m.type() === 'error') cerrs.push(m.text()); });
   console.log('PURE_URL_LEN', pureUrl.length);
+  await cp.addInitScript(audioProbeInit);
   await cp.goto(pureUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
   try {
     await cp.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 90000 });
@@ -114,6 +156,8 @@ const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }
   await cp.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
   const cBgmOn = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, cls: document.getElementById('pureMusic').className }));
   check('C16 客户首次触碰画面后内置旋律自动响起', cBgmOn.playing === true && cBgmOn.label === '暂停音乐' && /playing/.test(cBgmOn.cls), JSON.stringify(cBgmOn));
+  const cAudio = await measureAudio(cp, 1600);
+  check('C20 客户触碰后音频总线确有输出（AudioContext 运行中且 RMS>0.005）', cAudio.state === 'running' && cAudio.rms > 0.005, JSON.stringify(cAudio));
   await cp.click('#pureMusic');
   await cp.waitForTimeout(500);
   const cBgmOff = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, scatterTarget: window.__AURORA__.getState().scatterTarget }));

@@ -1,4 +1,5 @@
 PASS  E1 普通版默认不是纯享模式  — {"pure":false,"mode":"edit"}
+PASS  E14 首次打开默认音量不是 0（避免内置旋律 / 背景音乐全局静音）  — {"slider":"60","saved":null}
 PASS  E2 编辑者上传 2 张照片
 PASS  E9 编辑者选择内置旋律「壁炉圆舞」并可试听  — {"bgm":"waltz","playing":true}
 PASS  E10 再点内置旋律按钮可暂停试听
@@ -18,10 +19,11 @@ PASS  C3 顶栏/设置/分享/存图/手势/提示条全部隐藏  — {"topbar"
 PASS  C4 保留圣诞树、祝福与底部聚散按钮
 PASS  C5 客户可点击按钮让粒子散开
 PASS  C16 客户首次触碰画面后内置旋律自动响起  — {"playing":true,"label":"暂停音乐","cls":"pure-music playing"}
+PASS  C20 客户触碰后音频总线确有输出（AudioContext 运行中且 RMS>0.005）  — {"state":"running","rms":0.0781,"peak":0.3626}
 PASS  C17 点击右下角音符可暂停音乐且不影响树的散开状态  — {"playing":false,"label":"开启音乐","scatterTarget":1}
 PASS  C18 再次点击音符可继续播放
 PASS  C6 空格键可让粒子聚合回树
-PASS  C7 客户可拖拽旋转视角  — theta 0.2774 → -0.7279
+PASS  C7 客户可拖拽旋转视角  — theta 0.2805 → -0.7247
 PASS  C8 G/2/H/S/Esc 在纯享模式下全部无效  — {"theme":"rose","panelOpen":false,"hashLen":11726,"modalHidden":true,"gestureOn":false,"bodyClass":"pure"}
 PASS  C9 纯享模式保留 hash（不清理地址栏，可刷新还原）  — hashLen=11726
 PASS  C10 即使强行触发分享/面板也被纯享样式与逻辑拦截  — {"shareModalHidden":true,"panelDisplay":"none"}
@@ -32,4 +34,4 @@ PASS  C19 移动端纯享也显示音符按钮且不与散开按钮重叠  — {
 PASS  C14 纯享页面全程无 JS 报错
 PASS  E8 编辑页面全程无 JS 报错
 
-SUMMARY 32/32 passed
+SUMMARY 34/34 passed

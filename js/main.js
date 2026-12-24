@@ -1403,8 +1403,12 @@ function boot() {
 
     // 音量
     try {
-      const v = Number(localStorage.getItem('aurora.volume'));
-      if (Number.isFinite(v) && v >= 0 && v <= 1) volume = v;
+      // 注意：Number(null) === 0，未存过音量时必须保持默认 0.6，否则一进来就是静音
+      const rawVol = localStorage.getItem('aurora.volume');
+      if (rawVol !== null && rawVol.trim() !== '') {
+        const v = Number(rawVol);
+        if (Number.isFinite(v) && v >= 0 && v <= 1) volume = v;
+      }
     } catch (err) { /* ignore */ }
     $('rangeVolume').value = String(Math.round(volume * 100));
 

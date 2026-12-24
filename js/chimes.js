@@ -70,6 +70,9 @@ function timelineFor(track) {
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
+// 总线上的一级增益补偿：合成音整体偏轻，乘上这个系数让手机外放也听得清（压缩器会兜住峰值）
+const MASTER_TRIM = 1.45;
+
 export class ChimePlayer {
   /**
    * @param {{ volume?: number, onStateChange?: (state: 'playing'|'paused'|'stopped') => void, onError?: (err: Error) => void }} [opts]
@@ -115,7 +118,7 @@ export class ChimePlayer {
     this.ctx = ctx;
 
     const master = ctx.createGain();
-    master.gain.value = this.volume * 0.85;
+    master.gain.value = this.volume * MASTER_TRIM;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
     comp.knee.value = 22;
@@ -187,7 +190,7 @@ export class ChimePlayer {
     this.volume = clamp01(Number(v) || 0);
     if (this.master && this.ctx) {
       try {
-        this.master.gain.setTargetAtTime(this.volume * 0.85, this.ctx.currentTime, 0.03);
+        this.master.gain.setTargetAtTime(this.volume * MASTER_TRIM, this.ctx.currentTime, 0.03);
       } catch (err) { /* ignore */ }
     }
   }
