@@ -4,7 +4,7 @@
 张开手掌让星光散成星云，握紧拳头让它重新聚成树；还能写两行祝福、挂上自己的照片、配一首歌，并一键保存成带文字的海报 PNG。
 
 > 独立原创实现（Three.js r160 + MediaPipe HandLandmarker，全部依赖本地托管）。  
-> **尚未推送仓库、尚未公开、尚未部署，因此当前没有线上访问链接。** 部署步骤见第 9 节，需要你确认后再操作。
+> **已部署到 GitHub Pages（需你确认后由本会话执行，2026-12-24）：线上访问 <https://mingcung.github.io/aurora-noel/> · 仓库 <https://github.com/mingcung/aurora-noel>（公开）。**
 
 ![桌面端 · 冰雪极光主题](screenshots/01-desktop-tree.png)
 
@@ -45,9 +45,9 @@
 | 测试脚本与素材 | `tests/e2e.js`、`tests/fixtures/`、`tests/README.md` | 可复现验收；素材为脚本生成的合成照片与音频 |
 | 验收截图 | `screenshots/01…25-*.png` | 桌面、主题、面板、PNG 导出、分享还原、手势、移动端等 25 张 |
 | 已知问题 | 本文第 8 节 | 包含未实机验证的项目 |
-| 部署说明 | 本文第 9 节 | GitHub Pages 步骤；**未执行部署** |
+| 部署说明 | 本文第 9 节 | GitHub Pages（`main` / root）；**已部署**，含执行记录与后续更新方法 |
 | 版权与依赖说明 | `LICENSE`、`THIRD_PARTY_NOTICES.md`、本文第 10–11 节 | Three.js MIT、MediaPipe Apache-2.0；本项目原创部分 MIT |
-| 实际访问链接 | — | **暂无**：项目尚未部署，按约定不会未经确认自动公开或推送 |
+| 实际访问链接 | <https://mingcung.github.io/aurora-noel/> | 仓库：<https://github.com/mingcung/aurora-noel>（公开，2026-12-24 部署） |
 
 ---
 
@@ -150,7 +150,7 @@ npx serve -l 8137 .
 
 **隐私与安全措施**：
 
-- 页面运行时不发起任何外部网络请求（自动化检查确认请求来源仅为本地 `127.0.0.1`）。
+- 页面运行时不发起任何第三方网络请求：本地运行时请求来源仅为 `127.0.0.1`；线上运行时请求主机仅为部署域名（`mingcung.github.io`）。
 - 摄像头画面只在浏览器内存中推理，不录制、不上传、不落盘。
 - 分享链接字段逐项校验（主题/字体白名单、字号 28–96、颜色 `#RRGGBB`、文本限长 22/18 字），所有文本用 `textContent` 写入 DOM；已用 `<img onerror>` / `<script>` 载荷验证不会执行、仅作为普通文字显示。
 - 照片读取后会重新绘制到 canvas 再转 JPEG，不保留原始 EXIF。
@@ -207,6 +207,7 @@ npx serve -l 8137 .
 - 分享 hash 注入测试：`<img onerror>` / `<script>` 作为祝福与称呼传入时 `window.__xss === undefined`，DOM 中仅出现转义后的文本；`size=9999` 被钳制为 `96`；非法 `theme` 时整条 hash 被忽略并回退默认值。
 - 网络来源检查：整页加载期间请求 origin 仅有 `http://127.0.0.1:8137`。
 - 逐张人工检查 25 张截图（桌面主题、面板、照片、导出、分享、手势、移动端、小屏、横屏、失败页）。
+- **线上冒烟（2026-12-24 部署后，真实无头 Chromium 访问 `https://mingcung.github.io/aurora-noel/`）**：首屏 `ready` 约 6.1 s（软件渲染）；`getState()` 返回 `particles=24000, snow=900, theme=aurora`；全部请求主机仅 `mingcung.github.io`，失败请求 0、控制台报错 0；点击「手势」后假摄像头预览与「未检测到手 · 把手放进画面」徽标出现，`hand_landmarker.task`（7.8 MB）与 wasm 经 HTTPS 加载成功；带 `#v=1&…` 的线上分享链接在新标签页完整还原默认祝福并清除 hash。
 
 ### 7.4 待实机验证（未实际测试，不计入通过）
 
@@ -217,7 +218,7 @@ npx serve -l 8137 .
 | iOS Safari / Android 真机 | 仅做移动端仿真（触摸事件、视口、DPR、UA） | 移动端仿真 11 项通过；真机上的安全区、地址栏收起、音频解锁、性能需确认 |
 | 真实 GPU 帧率与发热 | 无头环境为软件渲染，帧率不具参考性 | 提供 DPR 上限（桌面 1.8 / 移动 1.5）、移动端粒子降档、低帧率自动降分辨率（最多两档） |
 | 背景音乐实际出声 | 无头环境静音 | 播放状态、暂停/恢复、刷新后资源恢复均验证 |
-| 分享链接在真实公网 HTTPS 下的剪贴板复制 | 本地 127.0.0.1 下未验证系统剪贴板写入（有 `execCommand` 降级） | 链接生成、新会话还原已验证 |
+| 分享链接在真实公网 HTTPS 下的剪贴板复制 | 无头环境未授予剪贴板写入权限（有 `execCommand` 降级） | 链接生成、线上域名打开还原已验证；复制按钮需你在真机点一次确认 |
 
 ---
 
@@ -236,40 +237,40 @@ npx serve -l 8137 .
 11. **手机横屏**高度很小，标题与按钮占去较多空间，树会显得较小（已对矮视口缩小标题，仍建议竖屏体验最佳）。
 12. 项目**没有后端、账号、云端同步、访问统计或在线留言**；所有数据都在本机。
 13. 自动化结果来自无头 Chromium 软件渲染；`tests/`、`screenshots/` 不是运行时所需文件，但默认仍在仓库目录中（部署时可保留，也可按第 9 节排除）。
-14. 页面在 `window.__AURORA__` 暴露了调试接口（`getState / setScatter / savePNG / buildShareUrl`），供 `tests/e2e.js` 读取状态；不涉及网络请求，但公开部署后任何访客都可在控制台调用。介意的话部署前删除 `js/main.js` 中 `window.__AURORA__ = { … }` 整段（测试脚本会随之失效）。
+14. 页面在 `window.__AURORA__` 暴露了调试接口（`getState / setScatter / savePNG / buildShareUrl`），供 `tests/e2e.js` 读取状态；不涉及网络请求，但**现已公开部署，任何访客都可在控制台调用**。介意的话删除 `js/main.js` 中 `window.__AURORA__ = { … }` 整段后推送（测试脚本会随之失效）。
 
 ---
 
-## 9. GitHub Pages 部署说明（未执行，需你确认）
+## 9. GitHub Pages 部署记录与后续更新
 
-项目已按静态站点准备：`index.html` 在根目录、所有资源为相对路径、无构建步骤、无环境变量、无密钥，依赖与许可文件齐全，`.nojekyll` 已放置。
+**状态：已部署（2026-12-24，经用户选择 GitHub Pages 后执行）。**
 
-**我还没有执行以下任何一步，也没有创建远程仓库或公开任何内容。** 你确认后可按此操作：
+| 项 | 值 |
+| --- | --- |
+| 线上地址 | <https://mingcung.github.io/aurora-noel/> |
+| 仓库 | <https://github.com/mingcung/aurora-noel>（Public） |
+| 账号 | GitHub `mingcung`（经设备码登录授权 GitHub CLI） |
+| 发布方式 | Deploy from a branch：`main` 分支、`/ (root)` 目录，`.nojekyll` 存在 |
+| 仓库内容 | `index.html`、`css/`、`js/`、`vendor/`、`tests/`、README 引用的 7 张截图、`LICENSE`、`THIRD_PARTY_NOTICES.md`、`.nojekyll`（约 24 MB）；其余 18 张截图仍在本机 `screenshots/` |
+| 部署后的线上验收 | 见 7.3「线上冒烟」：首屏就绪、0 失败请求、0 控制台报错、手势模型经 HTTPS 加载成功、分享链接在线上域名还原并清除 hash |
+
+后续更新代码（改完后推送 `main` 即自动重新发布，约 1 分钟）：
 
 ```bash
 cd "D:/AI/新建文件夹/素材制作/aurora-tree"
-git init
-git add .
-git commit -m "feat: Aurora Noel 3D interactive Christmas tree"
-git branch -M main
-# 先在 GitHub 创建一个空仓库（例如 aurora-noel），再关联并推送：
-git remote add origin https://github.com/<你的用户名>/aurora-noel.git
-git push -u origin main
+git add -A
+git commit -m "update: 说明本次改动"
+git push
 ```
 
-然后在 GitHub 仓库页面：
-
-1. **Settings → Pages → Build and deployment**
-2. Source 选择 **Deploy from a branch**
-3. Branch 选择 **`main`**，目录选择 **`/ (root)`**，点击 **Save**
-4. 等待约 1 分钟，访问 `https://<你的用户名>.github.io/aurora-noel/`（**只有部署成功后才有实际访问链接**）
+如需改回手动方式或重新配置：仓库 **Settings → Pages → Build and deployment**，Source 选 **Deploy from a branch**，Branch 选 **`main`** + **`/ (root)`**，Save。
 
 注意：
 
-- GitHub Pages 项目站点位于子路径 `/aurora-noel/`，本项目全部使用相对路径，已验证本地以 `http://127.0.0.1:8137/index.html` 访问正常；部署后建议重点复测一次手势加载与分享链接。
+- GitHub Pages 项目站点位于子路径 `/aurora-noel/`，本项目全部使用相对路径；本地与线上（子路径）均已实测通过。
 - 仓库需为 Public（免费账号）或具备 Pages 权限的 Private 仓库；Pages 自带 HTTPS，摄像头权限可正常申请。
 - 如果在国内访问 `github.io` 不稳定，可改用腾讯云 COS / 阿里云 OSS / EdgeOne Pages 等静态托管（把 `index.html`、`css/`、`js/`、`vendor/`、`.nojekyll` 上传即可）。
-- 想减小仓库体积：`tests/`（约 340 KB）、`screenshots/`（约 36 MB）可排除，但**不要排除 `vendor/`**。开发期间的 `.tmp_pkg/`（下载缓存、测试依赖）交付前已删除。
+- 仓库保留了 `tests/`（约 340 KB）与 README 引用的 7 张截图（约 10.7 MB），其余 18 张截图通过 `.gitignore` 排除在本机；**不要排除 `vendor/`**。开发期间的 `.tmp_pkg/` 与线上验收用的 `.tmp_pw/` 已删除。
 - `LICENSE` 目前对原创代码采用 MIT 许可（版权人写为 “Aurora Noel (original implementation)”）；若你想保留专有版权，改成你的名字或删除 `LICENSE` 后再保持 Private 即可。
 
 ---

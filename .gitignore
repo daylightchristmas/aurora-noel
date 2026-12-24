@@ -7,4 +7,13 @@ tests/downloads/
 Thumbs.db
 
 # 验收截图约 36 MB，仅保留在本机，不随仓库/Pages 发布
-screenshots/
+screenshots/*
+
+# README 展示用的 7 张截图随仓库发布，其余截图保留在本机
+!screenshots/01-desktop-tree.png
+!screenshots/02-desktop-scattered.png
+!screenshots/05-desktop-theme-rose.png
+!screenshots/13-desktop-theme-cyber.png
+!screenshots/14-desktop-theme-gold.png
+!screenshots/15-desktop-theme-oriental.png
+!screenshots/18-mobile-tree.png
