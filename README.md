@@ -254,7 +254,7 @@ npx serve -l 8137 .
 | E（编辑者侧 16 项） | 普通版默认 `mode=edit`；首次打开默认音量 60（不为 0，防止内置旋律 / 背景音乐全局静音）；**品牌为 Daylight Furniture、LOGO 加载成功、页签正确**；上传 2 张照片、改粉色主题 / 楷体 / 祝福 / 收礼对象；选内置旋律「壁炉圆舞」→ `bgm=waltz` 且 `bgmPlaying=true`，点按钮可暂停；**面板 6 种默认语言、默认选中 English，默认链接不写 `lang`**；纯享链接含 `mode=view`、`ph=`、`bgm=waltz` 且不超过 4.6 万字符（2 张照片实测 **11,758 字符**）；编辑版链接包含 `bgm=waltz` 但不含 `mode`/`ph`；弹层注明含内置旋律「壁炉圆舞」；弹层仍写明照片音乐不同步；**面板选 Español 后纯享链接带 `lang=es` 且弹层注明默认语言**；全程无 JS 报错 | ✅ 16 / 16 |
 | C（客户侧 31 项） | 新会话打开纯享链接即还原主题、祝福、收礼对象、字体、2 张照片与 `bgm=waltz`；触碰前 `bgmPlaying=false` 但右下角音符按钮与左下角语言按钮可见；**默认英语：散开按钮 `Scatter the Lights`、音乐按钮 `Play Music`、语言标识 `EN`、`<html lang=en>`**；顶栏 / 设置 / 分享 / 存图 / 音乐 / 手势 / 提示条 / 面板全部不可见，只保留圣诞树、祝福、聚散按钮、音符与语言按钮；点按钮散开的同时内置旋律自动响起（标签变 `Pause Music`），**并用 AnalyserNode 实测输出总线 RMS≈0.074、峰值≈0.36（确有声，不是只有状态）**，点音符可暂停且不改变树的聚散状态，再点继续；**语言菜单 6 项、当前 English；切简体中文 → 按钮变「让星光聚成树 / 暂停音乐」、眉题「致 Elena · 圣诞 2026」、`html lang=zh-CN`；切 Español → `Reunir las estrellas / Pausar música`；切 العربية → `اجمع النجوم / إيقاف الموسيقى`、`html lang=ar`；点菜单外关闭且不改语言；切回 English 恢复**；空格聚合、拖拽旋转；`G / 2 / H / S / Esc` 全部无效；强行 `click()` 分享按钮、给面板加 `open` 类仍被拦截；刷新后再次完整还原；不写客户 `localStorage['aurora.config']`；**打开 `lang=es` 的链接默认即西班牙语（`Dispersar las luces / Activar música / PARA ELENA · NAVIDAD 2026`），仍可切回 English 且首次触碰语言按钮也会触发音乐**；移动端 390×844 无横向溢出、无顶栏、音符按钮在视口内且不与聚散按钮重叠；全程 0 报错 | ✅ 31 / 31 |
 
-关键实测：纯享链接 2 张照片时 11,758 字符（本地；默认不含 `lang`）/ 选 Español 后 11,731 字符（`lang=es` 极短），单张压缩约 5.5–5.8 千字符，6 张约 3.3 万字符，预算 46,000；内置旋律只增加约 16 字符。客户桌面端与移动端截图见 `screenshots/26…32-pure-*.png`（分享弹层、桌面星云、移动端树与照片挂饰、带 `Pause Music` 音符的星云、左下角语言菜单、西班牙语默认页）。**部署后已用 `BASE_URL=https://daylightchristmas.github.io/aurora-noel/index.html` 在线上复跑同一脚本：47 / 47 通过**（线上纯享链接 2 张照片 + 内置旋律长 **11,784 字符**；客户打开时音频上下文不提前创建，点按钮后自动响起，实测输出 RMS≈0.070、峰值≈0.37；移动端音符按钮在右下角、语言按钮在其下方，均不与聚散按钮重叠）。
+关键实测：纯享链接 2 张照片时 11,758 字符（本地；默认不含 `lang`）/ 选 Español 后 11,731 字符（`lang=es` 极短），单张压缩约 5.5–5.8 千字符，6 张约 3.3 万字符，预算 46,000；内置旋律只增加约 16 字符。客户桌面端与移动端截图见 `screenshots/26…32-pure-*.png`（分享弹层、桌面星云、移动端树与照片挂饰、带 `Pause Music` 音符的星云、左下角语言菜单、西班牙语默认页）。**部署后已用 `BASE_URL=https://daylightchristmas.github.io/aurora-noel/index.html` 在线上复跑同一脚本：47 / 47 通过**（线上纯享链接 2 张照片 + 内置旋律长 **11,784 字符**，选 Español 后 **11,757 字符**；品牌文案与 LOGO 线上加载成功；客户打开时音频上下文不提前创建，点按钮后自动响起，实测输出 RMS≈0.083、峰值≈0.37；默认英语与 Español 默认页、六语言切换均通过；移动端音符按钮在右下角、语言按钮在其下方，均不与聚散按钮重叠）。
 
 ---
 
@@ -290,7 +290,7 @@ npx serve -l 8137 .
 
 | 项 | 值 |
 | --- | --- |
-| 线上地址 | <https://daylightchristmas.github.io/aurora-noel/>（2026-12-24 已上线：内置旋律与音量静音修复、Daylight Furniture 品牌与 LOGO、纯享页六语言；最新提交见文末记录） |
+| 线上地址 | <https://daylightchristmas.github.io/aurora-noel/>（2026-12-24 已上线：内置旋律、音量静音修复、Daylight Furniture 品牌与 LOGO、纯享页六语言；最新提交 `8b5ebfa`） |
 | 仓库 | <https://github.com/daylightchristmas/aurora-noel>（Public，位于 GitHub 组织 `daylightchristmas` 下） |
 | 账号 | 个人账号 `mingcung`（经设备码登录授权 GitHub CLI）＋组织 `daylightchristmas`（免费计划，2026-12-24 创建并转入仓库） |
 | 旧地址 | `https://mingcung.github.io/aurora-noel/` 迁移后返回 404（GitHub Pages 不自动跳转）；上线前未对外发过，不影响使用 |
