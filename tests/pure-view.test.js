@@ -59,7 +59,8 @@ async function measureAudio(page, ms = 1500) {
 (async () => {
   const browser = await chromium.launch({
     executablePath: CHROME, headless: true,
-    args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--no-proxy-server'],
+    args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--no-proxy-server',
+      '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   });
 
   // ---------- 编辑者：定制 + 上传照片 + 生成纯享链接 ----------
@@ -121,7 +122,7 @@ async function measureAudio(page, ms = 1500) {
   const eBgm = await page.evaluate(() => ({ bgm: window.__AURORA__.getState().bgm, playing: window.__AURORA__.getState().bgmPlaying }));
   check('E9 编辑者选择内置旋律「壁炉圆舞」并可试听', eBgm.bgm === 'waltz' && eBgm.playing === true, JSON.stringify(eBgm));
   const langChips0 = await page.evaluate(() => ({ count: document.querySelectorAll('#langChips .bgm-chip').length, active: (document.querySelector('#langChips .bgm-chip.active') || {}).dataset ? document.querySelector('#langChips .bgm-chip.active').dataset.lang : null }));
-  check('E16 面板提供 6 种纯享页默认语言且默认选中 English', langChips0.count === 6 && langChips0.active === 'en', JSON.stringify(langChips0));
+  check('E16 面板提供 15 种纯享页默认语言且默认选中 English', langChips0.count === 15 && langChips0.active === 'en', JSON.stringify(langChips0));
   await page.click('#btnBgmPlay');
   await page.waitForTimeout(350);
   check('E10 再点内置旋律按钮可暂停试听', (await page.evaluate(() => window.__AURORA__.getState().bgmPlaying)) === false);
@@ -183,13 +184,13 @@ async function measureAudio(page, ms = 1500) {
   }));
   check('C21 纯享页默认英语：散开按钮 / 音乐按钮为英文，左下角显示语言按钮', cDefaultUi.label === 'Scatter the Lights' && cDefaultUi.music === 'Play Music' && cDefaultUi.lang === 'en' && cDefaultUi.langBtn === 'EN' && cDefaultUi.langShown, JSON.stringify(cDefaultUi));
 
-  // UI 隐藏检查
+  // UI 隐藏检查（纯享模式只保留 3D 场景 + 聚散按钮 + 音乐 / 语言 / 手势 / 照片预览）
   const vis = await cp.evaluate(() => {
     const disp = (sel) => { const el = document.querySelector(sel); if (!el) return 'missing'; const shown = el.checkVisibility ? el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true }) : (el.getClientRects().length > 0); return shown ? 'visible' : 'hidden'; };
-    return { topbar: disp('.topbar'), hint: disp('.hint-bar'), gesture: disp('.gesture-zone'), panel: disp('#panel'), shareBtn: disp('#btnShare'), saveBtn: disp('#btnSave'), musicBtn: disp('#btnMusic'), settingsBtn: disp('#btnSettings'), scatter: disp('#btnScatter'), greet: disp('#greeting'), toast: disp('#toast') };
+    return { topbar: disp('.topbar'), hint: disp('.hint-bar'), gesture: disp('.gesture-zone'), editGestureBtn: disp('#btnGesture'), pureGesture: disp('#pureGesture'), lightbox: disp('#photoLightbox'), panel: disp('#panel'), shareBtn: disp('#btnShare'), saveBtn: disp('#btnSave'), musicBtn: disp('#btnMusic'), settingsBtn: disp('#btnSettings'), scatter: disp('#btnScatter'), greet: disp('#greeting'), toast: disp('#toast') };
   });
-  check('C3 顶栏/设置/分享/存图/手势/提示条全部隐藏', ['topbar', 'hint', 'gesture', 'panel', 'shareBtn', 'saveBtn', 'musicBtn', 'settingsBtn'].every((k) => vis[k] === 'hidden'), JSON.stringify(vis));
-  check('C4 保留圣诞树、祝福与底部聚散按钮', vis.scatter !== 'hidden' && vis.greet !== 'hidden');
+  check('C3 顶栏/设置/分享/存图/编辑手势/提示条全部隐藏；纯享页自己的手势按钮可见、照片预览默认隐藏', ['topbar', 'hint', 'editGestureBtn', 'panel', 'shareBtn', 'saveBtn', 'musicBtn', 'settingsBtn'].every((k) => vis[k] === 'hidden') && vis.pureGesture === 'visible' && vis.gesture === 'visible' && vis.lightbox === 'hidden', JSON.stringify(vis));
+  check('C4 保留圣诞树、祝福、底部聚散按钮与纯享手势按钮', vis.scatter !== 'hidden' && vis.greet !== 'hidden' && vis.pureGesture === 'visible');
 
   // 交互：按钮散开
   await cp.click('#btnScatter');
@@ -221,11 +222,14 @@ async function measureAudio(page, ms = 1500) {
     current: (document.querySelector('.pure-lang-item[aria-current="true"]') || { dataset: {} }).dataset.lang || null,
   }));
   await cp.screenshot({ path: path.join(OUT, '31-pure-lang-menu.png') });
-  check('C22 左下角语言按钮弹出 6 种语言菜单且当前为 English', menuState.open && menuState.expanded === 'true' && menuState.items.join(',') === 'en,zh,es,it,fr,ar' && menuState.current === 'en', JSON.stringify(menuState));
+  check('C22 左下角语言按钮弹出 15 种语言菜单且当前为 English', menuState.open && menuState.expanded === 'true' && menuState.items.join(',') === 'en,zh,zh-Hant,ja,vi,fil,es,it,fr,de,pt,nl,pl,ru,ar' && menuState.current === 'en', JSON.stringify(menuState));
 
   const pickLang = async (id) => {
     if (await cp.evaluate(() => document.getElementById('pureLangMenu').hidden)) { await cp.click('#pureLang'); await cp.waitForTimeout(200); }
-    await cp.click(`.pure-lang-item[data-lang="${id}"]`);
+    await cp.evaluate((langId) => {
+      const item = document.querySelector(`.pure-lang-item[data-lang="${langId}"]`);
+      if (item) item.click();
+    }, id);
     await cp.waitForTimeout(420);
     return cp.evaluate(() => ({
       lang: window.__AURORA__.getState().lang,
@@ -235,12 +239,33 @@ async function measureAudio(page, ms = 1500) {
       htmlLang: document.documentElement.lang,
       langBtn: document.getElementById('pureLangLabel').textContent,
       menuHidden: document.getElementById('pureLangMenu').hidden,
+      gesture: document.getElementById('pureGestureLabel').textContent,
+      gestureTip: document.getElementById('gestureTip').textContent,
     }));
   };
   const zhUi = await pickLang('zh');
-  check('C23 切换简体中文：按钮 / 眉题 / 语言标识全变中文', zhUi.lang === 'zh' && zhUi.scatter === '让星光聚成树' && zhUi.music === '暂停音乐' && zhUi.eyebrow === '致 Elena · 圣诞 2026' && zhUi.htmlLang === 'zh-CN' && zhUi.langBtn === '中文' && zhUi.menuHidden, JSON.stringify(zhUi));
+  check('C23 切换简体中文：按钮 / 眉题 / 语言标识全变中文', zhUi.lang === 'zh' && zhUi.scatter === '让星光聚成树' && zhUi.music === '暂停音乐' && zhUi.eyebrow === '致 Elena · 圣诞 2026' && zhUi.htmlLang === 'zh-CN' && zhUi.langBtn === '中文' && zhUi.menuHidden && zhUi.gesture === '手势互动', JSON.stringify(zhUi));
   const esUi = await pickLang('es');
   check('C24 切换 Español：按钮与眉题变西班牙语', esUi.lang === 'es' && esUi.scatter === 'Reunir las estrellas' && esUi.music === 'Pausar música' && esUi.eyebrow === 'PARA ELENA · NAVIDAD 2026' && esUi.langBtn === 'ES', JSON.stringify(esUi));
+  const newLangSpecs = [
+    ['zh-Hant', 'zh-Hant', '讓星光聚成樹', '暫停音樂', '致 Elena · 聖誕 2026', '繁中', '手勢互動'],
+    ['ja', 'ja', '星を集めてツリーに', '音楽を一時停止', 'Elena へ · クリスマス 2026', 'JA', 'ハンドジェスチャー'],
+    ['vi', 'vi', 'Tụ ánh sao thành cây', 'Tắt nhạc', 'GỬI ELENA · GIÁNG SINH 2026', 'VI', 'Điều khiển cử chỉ'],
+    ['fil', 'fil', 'Tipunin ang mga bituin', 'I-pause ang musika', 'PARA KAY ELENA · PASKO 2026', 'FIL', 'Gesture control'],
+    ['de', 'de', 'Sterne zum Baum sammeln', 'Musik pausieren', 'FÜR ELENA · WEIHNACHTEN 2026', 'DE', 'Gestenerkennung'],
+    ['pt', 'pt', 'Reunir as estrelas', 'Pausar música', 'PARA ELENA · NATAL 2026', 'PT', 'Controle por gestos'],
+    ['nl', 'nl', 'Verzamel de sterren', 'Muziek pauzeren', 'VOOR ELENA · KERSTMIS 2026', 'NL', 'Gebaarbeheer'],
+    ['pl', 'pl', 'Zbierz gwiazdy w choinkę', 'Wstrzymaj muzykę', 'DLA ELENA · BOŻE NARODZENIE 2026', 'PL', 'Sterowanie gestami'],
+    ['ru', 'ru', 'Собрать звёзды в ёлку', 'Пауза', 'ДЛЯ ELENA · РОЖДЕСТВО 2026', 'RU', 'Управление жестами'],
+  ];
+  const newLangFails = [];
+  for (const [id, htmlLang, scatter, music, eyebrow, btn, gesture] of newLangSpecs) {
+    const u = await pickLang(id);
+    if (!(u.lang === id && u.htmlLang === htmlLang && u.scatter === scatter && u.music === music && u.eyebrow === eyebrow && u.langBtn === btn && u.gesture === gesture && u.gestureTip.length > 4)) {
+      newLangFails.push({ id, u });
+    }
+  }
+  check('C25b 新增 9 种语言（繁體中文/日本語/Tiếng Việt/Filipino/Deutsch/Português/Nederlands/Polski/Русский）按钮、眉题、手势文案与 html lang 全部正确', newLangFails.length === 0, JSON.stringify(newLangFails.slice(0, 2)));
   const arUi = await pickLang('ar');
   check('C25 切换 العربية：阿拉伯语按钮文案正常渲染且 html lang=ar', arUi.lang === 'ar' && arUi.scatter === 'اجمع النجوم' && arUi.music === 'إيقاف الموسيقى' && arUi.htmlLang === 'ar', JSON.stringify(arUi));
   // 点菜单外关闭
@@ -410,6 +435,101 @@ async function measureAudio(page, ms = 1500) {
   await sixp.screenshot({ path: path.join(OUT, '35-pure-customer-6-photos-rotated.png') });
   check('C32 拖拽旋转半圈后，原本在背面的照片转到正面（前后分布随视角真实切换）', flipped >= 4 && afterInfo.filter((q) => q.visible && q.opacity >= 0.45).length === 6 && sixErrs.length === 0,
     JSON.stringify({ flipped, before: beforeFace, after: afterFace, errs: sixErrs.slice(0, 2) }));
+
+  // ---------- 纯享页点击照片挂饰 → 放大预览 ----------
+  // 6 张链接是编辑者把默认语言设为 Español 后生成的；预览断言前先切回 English
+  await sixp.click('#pureLang');
+  await sixp.waitForTimeout(220);
+  await sixp.evaluate(() => document.querySelector('.pure-lang-item[data-lang="en"]').click());
+  await sixp.waitForTimeout(450);
+  await sixp.waitForTimeout(500);
+  const points = await sixp.evaluate(() => ({ pts: window.__AURORA__.photoPoints(), w: window.innerWidth, h: window.innerHeight }));
+  const hitPt = points.pts
+    .filter((p) => p.y > 140 && p.y < points.h - 160 && p.x > 60 && p.x < points.w - 60)
+    .sort((a, b) => b.r - a.r)[0];
+  check('C33 纯享页能取到照片挂饰的屏幕命中点（用于点击预览）', !!hitPt && hitPt.r >= 22, JSON.stringify({ pts: points.pts.length, hitPt }));
+  // 先点空白处：不应打开预览
+  await sixp.mouse.click(30, Math.round(points.h * 0.45));
+  await sixp.waitForTimeout(260);
+  const blankNoOpen = await sixp.evaluate(() => ({ open: window.__AURORA__.getState().photoPreview, hidden: document.getElementById('photoLightbox').hidden }));
+  check('C34 点击空白处不会误开照片预览', blankNoOpen.open === false && blankNoOpen.hidden === true, JSON.stringify(blankNoOpen));
+  // 点照片挂饰
+  await sixp.mouse.click(hitPt.x, hitPt.y);
+  await sixp.waitForFunction(() => window.__AURORA__.getState().photoPreview === true, null, { timeout: 6000 }).catch(() => {});
+  await sixp.waitForTimeout(620);
+  const preview = await sixp.evaluate(() => {
+    const lb = document.getElementById('photoLightbox');
+    const img = document.getElementById('photoLightboxImg');
+    const r = img.getBoundingClientRect();
+    return {
+      open: !lb.hidden,
+      state: window.__AURORA__.getState().photoPreview,
+      src: (img.getAttribute('src') || '').slice(0, 23),
+      nw: img.naturalWidth, nh: img.naturalHeight,
+      alt: img.alt, hint: document.getElementById('photoLightboxHint').textContent,
+      closeLabel: document.getElementById('photoLightboxClose').getAttribute('aria-label'),
+      rect: [Math.round(r.width), Math.round(r.height)],
+      inView: r.left >= -1 && r.right <= window.innerWidth + 1 && r.top >= -1 && r.bottom <= window.innerHeight + 1,
+      scatterTarget: window.__AURORA__.getState().scatterTarget,
+    };
+  });
+  await sixp.screenshot({ path: path.join(OUT, '36-pure-customer-photo-preview.png') });
+  check('C35 轻点树上照片挂饰打开放大预览（显示链接内原图 data:image/jpeg、含英文提示与关闭 aria，图片在视口内）',
+    preview.open && preview.state === true && preview.src === 'data:image/jpeg;base64,' && preview.nw > 0 && preview.nh > 0 && preview.alt === 'Photo gift' && preview.hint === 'Tap anywhere to close' && preview.closeLabel === 'Close photo preview' && preview.inView && Math.max(preview.rect[0], preview.rect[1]) >= 190,
+    JSON.stringify(preview));
+  // 预览打开时按空格不改变聚散状态
+  const stBeforeSpace = await sixp.evaluate(() => window.__AURORA__.getState().scatterTarget);
+  await sixp.keyboard.press('Space');
+  await sixp.waitForTimeout(450);
+  const stAfterSpace = await sixp.evaluate(() => ({ target: window.__AURORA__.getState().scatterTarget, open: window.__AURORA__.getState().photoPreview }));
+  check('C36 预览打开时空格不误触粒子聚散', stAfterSpace.target === stBeforeSpace && stAfterSpace.open === true, JSON.stringify({ stBeforeSpace, stAfterSpace }));
+  // 点击预览任意位置关闭
+  await sixp.mouse.click(Math.round(points.w / 2), Math.round(points.h / 2));
+  await sixp.waitForTimeout(260);
+  const closedPreview = await sixp.evaluate(() => ({ open: window.__AURORA__.getState().photoPreview, hidden: document.getElementById('photoLightbox').hidden, src: document.getElementById('photoLightboxImg').getAttribute('src') }));
+  check('C37 点击预览任意位置可关闭并清理图片地址', closedPreview.open === false && closedPreview.hidden === true && closedPreview.src === null, JSON.stringify(closedPreview));
+  // 预览文案跟随界面语言
+  await sixp.click('#pureLang');
+  await sixp.waitForTimeout(200);
+  await sixp.evaluate(() => document.querySelector('.pure-lang-item[data-lang="ja"]').click());
+  await sixp.waitForTimeout(420);
+  await sixp.mouse.click(hitPt.x, hitPt.y);
+  await sixp.waitForFunction(() => window.__AURORA__.getState().photoPreview === true, null, { timeout: 6000 }).catch(() => {});
+  const previewJa = await sixp.evaluate(() => ({ hint: document.getElementById('photoLightboxHint').textContent, alt: document.getElementById('photoLightboxImg').alt, gesture: document.getElementById('pureGestureLabel').textContent }));
+  check('C38 切换到日本語后，照片预览提示与手势按钮同步为日语（当前手势未开启，手势按钮显示「ハンドジェスチャー」）',
+    previewJa.hint === 'どこでもタップして閉じる' && previewJa.alt === 'フォトギフト' && previewJa.gesture === 'ハンドジェスチャー', JSON.stringify(previewJa));
+  await sixp.click('#photoLightboxClose');
+  await sixp.waitForTimeout(200);
+  await sixp.click('#pureLang'); await sixp.waitForTimeout(200);
+  await sixp.evaluate(() => document.querySelector('.pure-lang-item[data-lang="en"]').click());
+  await sixp.waitForTimeout(420);
+
+  // ---------- 纯享页手势互动 ----------
+  const g0 = await sixp.evaluate(() => {
+    const b = document.getElementById('pureGesture');
+    const r = b.getBoundingClientRect();
+    return { shown: r.width > 0, label: document.getElementById('pureGestureLabel').textContent, pressed: b.getAttribute('aria-pressed'), cardHidden: document.getElementById('gestureCard').hidden, tip: document.getElementById('gestureTip').textContent };
+  });
+  check('C39 纯享页有专属手势按钮（默认英文 Hand Gesture，手势卡片未开启时隐藏）', g0.shown && g0.label === 'Hand Gesture' && g0.pressed === 'false' && g0.cardHidden === true && /Open palm/.test(g0.tip), JSON.stringify(g0));
+  await sixp.click('#pureGesture');
+  await sixp.waitForFunction(() => window.__AURORA__.getState().gestureOn === true, null, { timeout: 6000 }).catch(() => {});
+  await sixp.waitForTimeout(500);
+  const g1 = await sixp.evaluate(() => {
+    const b = document.getElementById('pureGesture');
+    return { on: window.__AURORA__.getState().gestureOn, pressed: b.getAttribute('aria-pressed'), label: document.getElementById('pureGestureLabel').textContent, cardHidden: document.getElementById('gestureCard').hidden, badge: document.getElementById('gestureBadge').textContent };
+  });
+  check('C40 点击纯享手势按钮即开启摄像头手势（状态开启、按钮变 Stop Gesture、手势卡片显示）', g1.on === true && g1.pressed === 'true' && g1.label === 'Stop Gesture' && g1.cardHidden === false, JSON.stringify(g1));
+  // 等假摄像头（无手）跑完模型：徽标应从 Starting camera… 变为识别提示；即使环境太慢未就绪也不影响开关
+  const gestureReady = await sixp.waitForFunction(() => !/Starting camera/.test(document.getElementById('gestureBadge').textContent), null, { timeout: 35000 }).then(() => true).catch(() => false);
+  const g2 = await sixp.evaluate(() => ({ badge: document.getElementById('gestureBadge').textContent, on: window.__AURORA__.getState().gestureOn, toast: document.getElementById('toast').textContent }));
+  check('C41 手势识别在纯享页真实启动并给出本地化状态提示（假摄像头无手 → 提示把手放进画面）', gestureReady && g2.on === true && /hand/i.test(g2.badge), JSON.stringify(g2));
+  await sixp.screenshot({ path: path.join(OUT, '37-pure-customer-gesture.png') });
+  await sixp.click('#pureGesture');
+  await sixp.waitForFunction(() => window.__AURORA__.getState().gestureOn === false, null, { timeout: 6000 }).catch(() => {});
+  await sixp.waitForTimeout(300);
+  const g3 = await sixp.evaluate(() => ({ on: window.__AURORA__.getState().gestureOn, label: document.getElementById('pureGestureLabel').textContent, cardHidden: document.getElementById('gestureCard').hidden, pressed: document.getElementById('pureGesture').getAttribute('aria-pressed') }));
+  check('C42 再次点击可关闭手势（摄像头释放、卡片隐藏、按钮恢复 Hand Gesture）', g3.on === false && g3.label === 'Hand Gesture' && g3.cardHidden === true && g3.pressed === 'false', JSON.stringify(g3));
+
   await sixCtx.close();
 
   // ---------- 移动端纯享 ----------
@@ -423,6 +543,17 @@ async function measureAudio(page, ms = 1500) {
   check('C13 移动端纯享：无顶栏、无溢出、按钮可见、文字还原', ms.pure && ms.sw <= ms.iw && ms.topbar === 'none' && ms.scatter !== 'none' && ms.greet === '圣诞快乐，阿聪', JSON.stringify(ms));
   const mMusic = await mp.evaluate(() => { const b = document.getElementById('pureMusic'); const r = b.getBoundingClientRect(); const s = document.getElementById('btnScatter').getBoundingClientRect(); return { bgm: window.__AURORA__.getState().bgm, shown: b.checkVisibility ? b.checkVisibility({ checkVisibilityCSS: true }) : r.width > 0, overlap: !(r.right <= s.left || r.left >= s.right || r.bottom <= s.top || r.top >= s.bottom), inView: r.right <= window.innerWidth + 1 && r.left >= -1, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }; });
   check('C19 移动端纯享也显示音符按钮且不与散开按钮重叠', mMusic.bgm === 'waltz' && mMusic.shown && !mMusic.overlap && mMusic.inView, JSON.stringify(mMusic));
+  const mGesture = await mp.evaluate(() => {
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+    const hit = (a, b) => !(a.r <= b.l || a.l >= b.r || a.b <= b.t || a.t >= b.b);
+    const g = rect(document.getElementById('pureGesture'));
+    const s = rect(document.getElementById('btnScatter'));
+    const mu = rect(document.getElementById('pureMusic'));
+    const lg = rect(document.getElementById('pureLang'));
+    const btn = document.getElementById('pureGesture');
+    return { shown: btn.checkVisibility ? btn.checkVisibility({ checkVisibilityCSS: true }) : g.w > 0, label: document.getElementById('pureGestureLabel').textContent, inView: g.l >= -1 && g.r <= window.innerWidth + 1 && g.b <= window.innerHeight + 1, overlap: hit(g, s) || hit(g, mu) || hit(g, lg), rect: [Math.round(g.l), Math.round(g.t), Math.round(g.w), Math.round(g.h)] };
+  });
+  check('C20b 移动端纯享显示手势按钮且不与散开 / 音乐 / 语言按钮重叠', mGesture.shown && mGesture.label === 'Hand Gesture' && mGesture.inView && !mGesture.overlap, JSON.stringify(mGesture));
 
   check('C14 纯享页面全程无 JS 报错', cerrs.length === 0, cerrs.slice(0, 2).join(' | '));
   check('E8 编辑页面全程无 JS 报错', errs.length === 0, errs.slice(0, 2).join(' | '));

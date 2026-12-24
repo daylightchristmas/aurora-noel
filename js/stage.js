@@ -734,8 +734,63 @@ export class AuroraStage {
     sprite.userData.angle = slot.a;
     sprite.userData.t = slot.t;
     sprite.userData.facing = 0;
+    sprite.userData.photoIndex = index;
     this.photoSprites.push(sprite);
     this.photoGroup.add(sprite);
+  }
+
+  // 纯享页点击照片挂饰预览：把每个可见挂饰投影到屏幕，按中心距离与屏幕半径做命中判定。
+  // 用屏幕距离而不是射线拾取，触屏上更容易点中；只认当前朝向镜头且已显现（未散开）的挂饰。
+  _photoScreenPoint(sp, rect) {
+    const v = this._scratchV || (this._scratchV = new THREE.Vector3());
+    v.copy(sp.position).project(this.camera);
+    if (v.z < -1 || v.z > 1) return null;
+    const x = (v.x * 0.5 + 0.5) * rect.width;
+    const y = (-v.y * 0.5 + 0.5) * rect.height;
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+    const dist = this.camera.position.distanceTo(sp.position);
+    const pxPerWorld = rect.height / (2 * tanHalf * Math.max(0.1, dist));
+    const r = Math.max(22, sp.scale.x * pxPerWorld * 0.6);
+    return { x, y, r };
+  }
+
+  /** 返回当前可见照片挂饰在视口内的屏幕坐标与命中半径（验收与调试用） */
+  getPhotoScreenPoints() {
+    const rect = this.canvas.getBoundingClientRect();
+    const out = [];
+    this.photoSprites.forEach((sp, i) => {
+      if (!sp.visible || sp.material.opacity < 0.35) return;
+      const p = this._photoScreenPoint(sp, rect);
+      if (!p) return;
+      out.push({
+        sprite: i,
+        index: sp.userData.photoIndex == null ? i : sp.userData.photoIndex,
+        x: +(rect.left + p.x).toFixed(1),
+        y: +(rect.top + p.y).toFixed(1),
+        r: +p.r.toFixed(1),
+      });
+    });
+    return out;
+  }
+
+  /** 视口坐标命中哪张照片挂饰；未命中返回 -1 */
+  pickPhoto(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    let best = -1;
+    let bestD = Infinity;
+    this.photoSprites.forEach((sp, i) => {
+      if (!sp.visible || sp.material.opacity < 0.35) return;
+      const p = this._photoScreenPoint(sp, rect);
+      if (!p) return;
+      const d = Math.hypot(px - p.x, py - p.y);
+      if (d <= p.r && d < bestD) {
+        bestD = d;
+        best = sp.userData.photoIndex == null ? i : sp.userData.photoIndex;
+      }
+    });
+    return best;
   }
 
   /** 调试/验收用：返回每张照片挂饰的方位、高度、朝向与当前不透明度 */

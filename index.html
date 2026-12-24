@@ -71,10 +71,13 @@
       </div>
     </nav>
 
-    <!-- 桌面手势 -->
+    <!-- 桌面手势（纯享模式只保留 #pureGesture 按钮，编辑按钮与其它控件隐藏） -->
     <section class="gesture-zone" id="gestureZone" aria-label="摄像头手势控制">
       <button id="btnGesture" class="gesture-btn" type="button">
         <span aria-hidden="true">✋</span> 开启手势控制
+      </button>
+      <button id="pureGesture" class="gesture-btn" type="button" hidden aria-pressed="false" aria-label="Hand Gesture" title="Hand Gesture">
+        <span aria-hidden="true">✋</span> <span id="pureGestureLabel">Hand Gesture</span>
       </button>
       <div class="gesture-card" id="gestureCard" hidden>
         <div class="gesture-video-wrap">
@@ -213,7 +216,7 @@
         <section class="field-group" id="sec-lang">
           <h3><span>06</span>纯享页语言<small>默认英语 · 客户可切换</small></h3>
           <div class="bgm-chips lang-chips" id="langChips" role="group" aria-label="纯享页默认语言"></div>
-          <p class="field-hint">客户打开纯享链接时，底部「散开 / 聚成树」「开启音乐」等按钮与眉题默认用这里的语言显示，默认 <strong>English</strong>；客户仍可在页面左下角随时切换 English / 简体中文 / Español / Italiano / Français / العربية。编辑页自身始终为中文。</p>
+          <p class="field-hint">客户打开纯享链接时，底部「散开 / 聚成树」「开启音乐」「手势互动」等按钮、手势提示与眉题默认用这里的语言显示，默认 <strong>English</strong>；客户仍可在页面左下角随时切换 15 种语言（English / 简体中文 / 繁體中文 / 日本語 / Tiếng Việt / Filipino / Español / Italiano / Français / Deutsch / Português / Nederlands / Polski / Русский / العربية）。编辑页自身始终为中文。</p>
         </section>
 
         <section class="field-group" id="sec-gesture">
@@ -247,7 +250,7 @@
         <section class="share-block share-block-pure" aria-label="纯享版链接">
           <div class="share-block-head">
             <h3>纯享版 <span class="share-tag">发给客户</span></h3>
-            <p class="share-block-desc">客户打开后只有 <strong>3D 圣诞树、两行祝福、照片挂饰与内置背景音乐</strong>：可拖动旋转、双指 / 滚轮缩放、点底部按钮或空格让粒子散开与聚合；<strong>没有任何编辑、分享、存图入口</strong>，也改不了文字、主题与字体。</p>
+            <p class="share-block-desc">客户打开后只有 <strong>3D 圣诞树、两行祝福、照片挂饰与内置背景音乐</strong>：可拖动旋转、双指 / 滚轮缩放、点底部按钮或空格让粒子散开与聚合，<strong>点树上的照片挂饰可放大预览</strong>；想用摄像头<strong>张开手掌散开、握拳聚合</strong>可点左下角手势按钮（按需授权，画面只在本机分析）；右下角音符可开关音乐。没有任何编辑、分享、存图入口，也改不了文字、主题与字体。</p>
           </div>
           <div class="share-link-row">
             <input id="pureUrl" type="text" readonly aria-label="纯享版链接">
@@ -255,7 +258,7 @@
           </div>
           <p class="share-sub-note" id="pureMeta"></p>
           <p class="share-sub-note">内置旋律随链接带走（客户首次触碰画面自动响起，右下角音符可暂停，或选「无音乐」）；上传的音频文件只在本机播放、不入链接。链接较长时请整段复制，不要手动截断。</p>
-          <p class="share-sub-note">纯享页按钮文案默认<strong>英语</strong>，客户可在左下角切换 English / 简体中文 / Español / Italiano / Français / العربية；想换默认语言，在「定制 → 纯享页语言」里选（链接会带上 lang 参数）。</p>
+          <p class="share-sub-note">纯享页按钮文案默认<strong>英语</strong>，客户可在左下角切换 15 种语言（English / 简体中文 / 繁體中文 / 日本語 / Tiếng Việt / Filipino / Español / Italiano / Français / Deutsch / Português / Nederlands / Polski / Русский / العربية）；想换默认语言，在「定制 → 纯享页语言」里选（链接会带上 lang 参数）。</p>
         </section>
 
         <section class="share-block" aria-label="编辑版链接">
@@ -272,6 +275,13 @@
 
         <p class="privacy-note modal-note"><span aria-hidden="true">🔒</span> 照片文件与上传的音频不会随分享链接同步：纯享版仅把压缩后的照片与内置合成旋律写进链接本身（不经过任何服务器，不含音频文件）；编辑版只带文字与内置旋律 id；两者都不包含上传的音频、摄像头画面或网络上传。</p>
       </div>
+    </div>
+
+    <!-- 纯享模式专用：点击照片挂饰后的放大预览（链接内照片已压缩，此处为可用范围内的清晰大图） -->
+    <div id="photoLightbox" class="photo-lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo preview">
+      <button id="photoLightboxClose" class="photo-lightbox-close" type="button" aria-label="Close photo preview">×</button>
+      <img id="photoLightboxImg" alt="" draggable="false">
+      <p id="photoLightboxHint" class="photo-lightbox-hint" dir="auto"></p>
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

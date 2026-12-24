@@ -1,8 +1,8 @@
 {
-  "time": "2026-12-24T09:26:33.915Z",
+  "time": "2026-12-24T10:18:48.348Z",
   "base": "http://127.0.0.1:8137/index.html",
   "metrics": {
-    "readyMs": 3446,
+    "readyMs": 3584,
     "headlessFps": 4
   },
   "passed": 51,
@@ -12,7 +12,7 @@
     {
       "name": "A1 首屏加载并进入 ready",
       "ok": true,
-      "detail": "3446 ms"
+      "detail": "3584 ms"
     },
     {
       "name": "A2 默认配置正确",
@@ -22,12 +22,12 @@
     {
       "name": "A3 开场星云 → 自动聚合为树",
       "ok": true,
-      "detail": "scatter=0.01871874220675735"
+      "detail": "scatter=0.01777432995365944"
     },
     {
       "name": "A4 鼠标拖拽旋转视角",
       "ok": true,
-      "detail": "theta 0.2636 → -0.8536"
+      "detail": "theta 0.2673 → -0.8499"
     },
     {
       "name": "A5 滚轮缩放",
@@ -47,7 +47,7 @@
     {
       "name": "A8 空格键 → 重新聚合为树",
       "ok": true,
-      "detail": "scatter=0.017517336513996958"
+      "detail": "scatter=0.01744161685335905"
     },
     {
       "name": "A9 定制面板可打开，包含 5 套主题",
@@ -122,12 +122,12 @@
     {
       "name": "A23 点击存图 → 下载 PNG",
       "ok": true,
-      "detail": "daylight-furniture-20261224-172310.png · 1983 KB"
+      "detail": "daylight-furniture-20261224-181518.png · 1981 KB"
     },
     {
       "name": "A24 S 键导出 PNG",
       "ok": true,
-      "detail": "daylight-furniture-20261224-172314.png · 1983 KB"
+      "detail": "daylight-furniture-20261224-181521.png · 1980 KB"
     },
     {
       "name": "A25 生成分享链接（含 hash 参数）",
@@ -212,7 +212,7 @@
     {
       "name": "C3 单指拖动旋转",
       "ok": true,
-      "detail": "theta 0.2829 → -0.1596"
+      "detail": "theta 0.2765 → -0.166"
     },
     {
       "name": "C4 双指张开放大（zoom 减小）",
@@ -222,12 +222,12 @@
     {
       "name": "C5 移动端点击散开",
       "ok": true,
-      "detail": "scatter=0.8666382609023005"
+      "detail": "scatter=0.8595958177880956"
     },
     {
       "name": "C6 移动端面板为底部抽屉且不超出视口",
       "ok": true,
-      "detail": "{\"x\":8,\"y\":180.71127319335938,\"width\":374,\"height\":658.3125305175781}"
+      "detail": "{\"x\":8,\"y\":177.96249389648438,\"width\":374,\"height\":658.3125305175781}"
     },
     {
       "name": "C7 移动端面板遮罩显示",

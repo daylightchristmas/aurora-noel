@@ -33,7 +33,8 @@ let pureIncludedCount = 0;
 // 纯享模式（mode=view）：客户只看到 3D 场景、祝福与照片挂饰，只能与树互动，没有任何编辑入口
 let pureMode = false;
 let purePhotos = [];
-let pureLang = 'en'; // 纯享页界面语言：默认英语，客户可在左下角切换（en / zh / es / it / fr / ar）
+let pureLang = 'en'; // 纯享页界面语言：默认英语，客户可在左下角切换（15 种，见 PURE_LANG_ORDER）
+let photoPreviewIndex = -1; // 纯享页当前放大预览的照片下标
 const PURE_URL_MAX = 46000; // 控制在 4.6 万字符内，避免聊天软件截断超长链接
 
 // ------------------------------------------------------------------ 基础工具
@@ -1001,6 +1002,8 @@ function applyPureLang() {
   syncPureLangUI();
   updateScatterUI();
   updatePureMusicBtn();
+  syncGestureButtons();
+  syncPhotoLightboxUI();
   applyTypography();
 }
 
@@ -1278,16 +1281,61 @@ function setGestureBadge(text, state) {
   badge.className = 'gesture-badge' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
 }
 
+function gestureMsg(key, fallback) {
+  if (pureMode) {
+    const d = pureDict();
+    if (d && typeof d[key] === 'string') return d[key];
+  }
+  return fallback;
+}
+
 function syncGestureButtons() {
   const on = gestureOn;
   const label = on ? '✋ 关闭手势控制' : '✋ 开启手势控制';
   if ($('btnGesture2')) $('btnGesture2').textContent = label;
-  if ($('btnGesture')) $('btnGesture').hidden = on;
+  if ($('btnGesture')) $('btnGesture').hidden = on || pureMode;
+
+  // 纯享页专用手势按钮（编辑按钮不出现），文案跟随当前界面语言
+  const pb = $('pureGesture');
+  if (pb) {
+    pb.hidden = !pureMode;
+    if (pureMode) {
+      const txt = on ? pureDict().gestureOff : pureDict().gestureOn;
+      const lbl = $('pureGestureLabel');
+      if (lbl) lbl.textContent = txt;
+      pb.setAttribute('aria-pressed', on ? 'true' : 'false');
+      pb.setAttribute('aria-label', txt);
+      pb.title = txt;
+      pb.classList.toggle('on', on);
+    }
+  }
+
+  const tip = $('gestureTip');
+  if (tip) tip.textContent = pureMode ? pureDict().gestureTip : '张开手掌散开 · 握拳聚合';
+  const stopBtn = $('btnGestureStop');
+  if (stopBtn) {
+    if (pureMode) {
+      stopBtn.textContent = '×';
+      stopBtn.setAttribute('aria-label', pureDict().gestureOff);
+      stopBtn.title = pureDict().gestureOff;
+    } else {
+      stopBtn.textContent = '关闭';
+      stopBtn.setAttribute('aria-label', '关闭手势控制');
+      stopBtn.removeAttribute('title');
+    }
+  }
 }
 
 function gestureErrorText(err) {
   const name = err && err.name;
   const stageName = err && err.stage;
+  if (pureMode) {
+    const d = pureDict();
+    if (stageName === 'camera') return d.gErrCam;
+    if (stageName === 'model') return d.gErrModel;
+    if (stageName === 'runtime') return d.gErrRuntime;
+    return d.gFail;
+  }
   if (stageName === 'camera') {
     if (name === 'NotAllowedError' || name === 'SecurityError') return '摄像头权限被拒绝或不可用 · 已保留鼠标、键盘、触控控制';
     if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') return '未检测到摄像头 · 请使用鼠标、键盘或触控控制';
@@ -1305,17 +1353,17 @@ function onGestureState(state) {
   if (card.hidden) card.hidden = false;
 
   if (state === 'open') {
-    setGestureBadge('✋ 张开手掌 · 散开', 'open');
+    setGestureBadge(gestureMsg('gOpen', '✋ 张开手掌 · 散开'), 'open');
     if (scatterState !== 1) setScatterState(1);
   } else if (state === 'fist') {
-    setGestureBadge('✊ 握拳 · 聚合', 'fist');
+    setGestureBadge(gestureMsg('gFist', '✊ 握拳 · 聚合'), 'fist');
     if (scatterState !== 0) setScatterState(0);
   } else if (state === 'unclear') {
-    setGestureBadge('识别中 · 请正对镜头张开手掌或握拳', 'idle');
+    setGestureBadge(gestureMsg('gUnclear', '识别中 · 请正对镜头张开手掌或握拳'), 'idle');
   } else if (state === 'nohand') {
-    setGestureBadge('未检测到手 · 把手放进画面', 'idle');
+    setGestureBadge(gestureMsg('gNoHand', '未检测到手 · 把手放进画面'), 'idle');
   } else if (state === 'starting') {
-    setGestureBadge('正在启动摄像头…', 'idle');
+    setGestureBadge(gestureMsg('gStarting', '正在启动摄像头…'), 'idle');
   }
 }
 
@@ -1326,8 +1374,8 @@ function ensureGesture() {
     onState: onGestureState,
     onReady: () => {
       if (!gestureOn) return;
-      setGestureBadge('把一只手掌放进画面', 'idle');
-      showToast('手势识别已开启 · 张开手掌散开，握拳聚合');
+      setGestureBadge(gestureMsg('gNoHand', '把一只手掌放进画面'), 'idle');
+      showToast(pureMode ? pureDict().gReady : '手势识别已开启 · 张开手掌散开，握拳聚合', 3200);
     },
     onError: (err) => {
       console.warn('[gesture]', err);
@@ -1341,11 +1389,11 @@ function ensureGesture() {
 }
 
 function startGesture() {
-  if (pureMode || gestureOn) return;
+  if (gestureOn) return;
   gestureOn = true;
   $('gestureCard').hidden = false;
   syncGestureButtons();
-  setGestureBadge('正在启动摄像头…', 'idle');
+  setGestureBadge(gestureMsg('gStarting', '正在启动摄像头…'), 'idle');
   ensureGesture().start();
 }
 
@@ -1355,13 +1403,108 @@ function stopGesture(silent = false) {
   gestureOn = false;
   $('gestureCard').hidden = true;
   syncGestureButtons();
-  if (wasOn && !silent) showToast('手势控制已关闭 · 可继续用鼠标 / 键盘 / 触控');
+  if (wasOn && !silent) {
+    showToast(pureMode ? pureDict().gClosed : '手势控制已关闭 · 可继续用鼠标 / 键盘 / 触控');
+  }
 }
 
 function toggleGesture() {
-  if (pureMode) return;
   if (gestureOn) stopGesture();
   else startGesture();
+}
+
+// ------------------------------------------------------------------ 纯享页照片预览
+
+function syncPhotoLightboxUI() {
+  const lb = $('photoLightbox');
+  if (!lb) return;
+  const d = pureDict();
+  const img = $('photoLightboxImg');
+  if (img) img.alt = d.photoAlt;
+  const hint = $('photoLightboxHint');
+  if (hint) hint.textContent = d.photoHint;
+  const close = $('photoLightboxClose');
+  if (close) close.setAttribute('aria-label', d.photoClose);
+  lb.setAttribute('aria-label', d.photoAlt);
+}
+
+function openPhotoPreview(index) {
+  if (!pureMode) return;
+  const url = photos[index];
+  if (!url) return;
+  const lb = $('photoLightbox');
+  const img = $('photoLightboxImg');
+  if (!lb || !img) return;
+  photoPreviewIndex = index;
+  img.src = url;
+  syncPhotoLightboxUI();
+  lb.hidden = false;
+}
+
+function closePhotoPreview() {
+  const lb = $('photoLightbox');
+  if (!lb || lb.hidden) return;
+  lb.hidden = true;
+  photoPreviewIndex = -1;
+  const img = $('photoLightboxImg');
+  if (img) img.removeAttribute('src');
+}
+
+function setupPurePhotoPreview() {
+  if (!pureMode) return;
+  const sceneEl = $('scene');
+  let down = null;
+  let hoverRaf = 0;
+  let hx = 0;
+  let hy = 0;
+
+  sceneEl.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+  });
+  sceneEl.addEventListener('pointerup', (e) => {
+    if (!down || down.id !== e.pointerId) return;
+    const dx = e.clientX - down.x;
+    const dy = e.clientY - down.y;
+    const dt = performance.now() - down.t;
+    down = null;
+    // 只把“轻点”当作预览，拖拽旋转 / 双指缩放不触发
+    if (Math.hypot(dx, dy) > 10 || dt > 500) return;
+    if ($('photoLightbox') && !$('photoLightbox').hidden) return;
+    const idx = stage ? stage.pickPhoto(e.clientX, e.clientY) : -1;
+    if (idx >= 0) openPhotoPreview(idx);
+  });
+  sceneEl.addEventListener('pointercancel', () => { down = null; });
+  sceneEl.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    hx = e.clientX;
+    hy = e.clientY;
+    if (hoverRaf) return;
+    hoverRaf = requestAnimationFrame(() => {
+      hoverRaf = 0;
+      const idx = stage ? stage.pickPhoto(hx, hy) : -1;
+      sceneEl.classList.toggle('photo-hover', idx >= 0);
+    });
+  });
+  sceneEl.addEventListener('pointerleave', () => {
+    if (hoverRaf) { cancelAnimationFrame(hoverRaf); hoverRaf = 0; }
+    sceneEl.classList.remove('photo-hover');
+  });
+
+  const lb = $('photoLightbox');
+  if (lb) {
+    lb.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closePhotoPreview();
+    });
+  }
+  // 预览打开时空格不再触发聚散，避免误触
+  window.addEventListener('keydown', (e) => {
+    if (lb && !lb.hidden && e.code === 'Space') {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
 }
 
 // ------------------------------------------------------------------ 界面初始化
@@ -1491,10 +1634,11 @@ function bindEvents() {
     try { localStorage.setItem('aurora.volume', String(volume)); } catch (err) { /* ignore */ }
   });
 
-  // 手势
+  // 手势（纯享页使用 #pureGesture，编辑页使用 #btnGesture / #btnGesture2）
   $('btnGesture').addEventListener('click', toggleGesture);
   $('btnGestureStop').addEventListener('click', () => stopGesture());
   $('btnGesture2').addEventListener('click', toggleGesture);
+  if ($('pureGesture')) $('pureGesture').addEventListener('click', toggleGesture);
 
   // 分享弹层
   $('shareClose').addEventListener('click', closeShare);
@@ -1529,7 +1673,13 @@ function bindEvents() {
 
     // 纯享模式：只保留「空格 聚散」「R 重置视角」，其余快捷键一律无效
     if (pureMode) {
-      if (e.key === 'Escape') { closePureLangMenu(); return; }
+      if (e.key === 'Escape') {
+        const lb = $('photoLightbox');
+        if (lb && !lb.hidden) { closePhotoPreview(); return; }
+        if (gestureOn) { stopGesture(); return; }
+        closePureLangMenu();
+        return;
+      }
       if (e.code === 'Space') {
         e.preventDefault();
         toggleScatter();
@@ -1653,6 +1803,8 @@ function boot() {
     updateScatterUI();
     setupPureMusic();
     setupPureLang();
+    syncGestureButtons();
+    setupPurePhotoPreview();
 
     status('正在编译极光着色器…', 42);
     stage = new AuroraStage($('scene'), {
@@ -1709,6 +1861,7 @@ function boot() {
       bgmPlaying: !!(chime && chime.playing),
       lang: pureMode ? pureLang : (config.lang || 'en'),
       gestureOn,
+      photoPreview: !!(pureMode && $('photoLightbox') && !$('photoLightbox').hidden),
       dpr: stage ? stage.dpr : 0,
       qualityDrops: stage ? stage._dprDrops : 0,
       size: [window.innerWidth, window.innerHeight],
@@ -1720,6 +1873,7 @@ function boot() {
     }),
     setScatter: (v) => setScatterState(v),
     photoInfo: () => (stage ? stage.getPhotoInfo() : []),
+    photoPoints: () => (stage ? stage.getPhotoScreenPoints() : []),
     savePNG,
     buildShareUrl,
     buildPureShareUrl,

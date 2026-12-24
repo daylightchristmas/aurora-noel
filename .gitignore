@@ -17,3 +17,6 @@ screenshots/*
 !screenshots/14-desktop-theme-gold.png
 !screenshots/15-desktop-theme-oriental.png
 !screenshots/18-mobile-tree.png
+
+# 临时安装的 Playwright 验收依赖
+.tmp_pw/
