@@ -520,7 +520,8 @@ async function measureAudio(page, ms = 1500) {
   });
   check('C40 点击纯享手势按钮即开启摄像头手势（状态开启、按钮变 Stop Gesture、手势卡片显示）', g1.on === true && g1.pressed === 'true' && g1.label === 'Stop Gesture' && g1.cardHidden === false, JSON.stringify(g1));
   // 等假摄像头（无手）跑完模型：徽标应从 Starting camera… 变为识别提示；即使环境太慢未就绪也不影响开关
-  const gestureReady = await sixp.waitForFunction(() => !/Starting camera/.test(document.getElementById('gestureBadge').textContent), null, { timeout: 35000 }).then(() => true).catch(() => false);
+  // 线上软件渲染首次加载 MediaPipe 模型可能较慢，给足 180 秒；本地通常数秒内完成
+  const gestureReady = await sixp.waitForFunction(() => !/Starting camera/.test(document.getElementById('gestureBadge').textContent), null, { timeout: 180000 }).then(() => true).catch(() => false);
   const g2 = await sixp.evaluate(() => ({ badge: document.getElementById('gestureBadge').textContent, on: window.__AURORA__.getState().gestureOn, toast: document.getElementById('toast').textContent }));
   check('C41 手势识别在纯享页真实启动并给出本地化状态提示（假摄像头无手 → 提示把手放进画面）', gestureReady && g2.on === true && /hand/i.test(g2.badge), JSON.stringify(g2));
   await sixp.screenshot({ path: path.join(OUT, '37-pure-customer-gesture.png') });
