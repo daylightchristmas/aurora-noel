@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#04101f">
   <title>极光圣诞树 · Aurora Noel</title>
-  <meta name="description" content="一棵由两万四千颗粒子与极光构成的 3D 互动圣诞树：张开手掌散开，握紧拳头聚合，还能写祝福、挂照片、配音乐、存成 PNG。">
+  <meta name="description" content="一棵由两万四千颗粒子与极光构成的 3D 互动圣诞树：张开手掌散开，握紧拳头聚合，还能写祝福、挂照片、配音乐、存成 PNG，并生成只供客户互动的纯享链接。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071224'/%3E%3Cpath d='M32 8l5 19 19 5-19 5-5 19-5-19-19-5 19-5z' fill='%237df3ff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/style.css">
   <script type="importmap">
@@ -162,7 +162,7 @@
             <span aria-hidden="true">＋</span> 上传照片做成挂饰
           </label>
           <div class="photo-thumbs" id="photoThumbs" aria-live="polite"></div>
-          <p class="privacy-note"><span aria-hidden="true">🔒</span> 照片只保存在本机浏览器（IndexedDB），不会上传，也<strong>不会随分享链接同步</strong>。</p>
+          <p class="privacy-note"><span aria-hidden="true">🔒</span> 照片只保存在本机浏览器（IndexedDB），不会上传；生成<strong>纯享链接</strong>时会把当前照片压缩后写进链接本身，编辑版链接则不含照片。</p>
         </section>
 
         <section class="field-group" id="sec-music">
@@ -182,7 +182,7 @@
             </div>
             <input id="rangeVolume" type="range" min="0" max="100" step="1" value="60" aria-label="音量">
           </div>
-          <p class="privacy-note"><span aria-hidden="true">🔒</span> 音乐只保存在本机浏览器，不会上传，也<strong>不会随分享链接同步</strong>；浏览器要求先点击播放。</p>
+          <p class="privacy-note"><span aria-hidden="true">🔒</span> 音乐只保存在本机浏览器，不会上传，<strong>两种分享链接都不含音乐</strong>；浏览器要求先点击播放。</p>
         </section>
 
         <section class="field-group" id="sec-gesture">
@@ -199,7 +199,7 @@
             <li><kbd>S</kbd> 保存 PNG　<kbd>H</kbd> 隐藏界面</li>
             <li><kbd>1</kbd>–<kbd>5</kbd> 切换主题</li>
           </ul>
-          <p class="field-hint">分享链接只携带：主题、两行祝福、收礼对象、字体、字号、文字颜色。照片与音乐不会同步。</p>
+          <p class="field-hint">编辑版链接只携带：主题、两行祝福、收礼对象、字体、字号、文字颜色；纯享链接额外携带压缩后的照片挂饰；两者都不含音乐。</p>
           <p class="field-hint">手机：单指拖动旋转，双指捏合缩放。桌面：左上角拖拽旋转，滚轮缩放。</p>
           <p class="field-hint license-line">Aurora Noel · 独立原创实现（Three.js r160 MIT · MediaPipe Apache-2.0）。</p>
         </section>
@@ -211,14 +211,34 @@
       <div class="modal-card">
         <button class="modal-close" id="shareClose" type="button" aria-label="关闭分享弹层">×</button>
         <small class="modal-kicker">SHARE THE GLOW</small>
-        <h2 id="shareTitle">分享你的极光圣诞树</h2>
-        <p class="modal-desc">对方打开链接即可还原你的<strong>主题、两行祝福、收礼对象、字体、字号与文字颜色</strong>。</p>
-        <div class="share-link-row">
-          <input id="shareUrl" type="text" readonly aria-label="分享链接">
-          <button id="shareCopy" class="btn-primary" type="button">复制链接</button>
-        </div>
-        <div class="share-chips" id="shareChips"></div>
-        <p class="privacy-note modal-note"><span aria-hidden="true">🔒</span> 照片装饰与背景音乐只保存在本机浏览器，<strong>不会</strong>随分享链接同步；链接中不包含任何照片、音频或摄像头画面。</p>
+        <h2 id="shareTitle">生成分享链接</h2>
+
+        <section class="share-block share-block-pure" aria-label="纯享版链接">
+          <div class="share-block-head">
+            <h3>纯享版 <span class="share-tag">发给客户</span></h3>
+            <p class="share-block-desc">客户打开后只有 <strong>3D 圣诞树、两行祝福与照片挂饰</strong>：可拖动旋转、双指 / 滚轮缩放、点底部按钮或空格让粒子散开与聚合；<strong>没有任何编辑、分享、存图入口</strong>，也改不了文字、主题与字体。</p>
+          </div>
+          <div class="share-link-row">
+            <input id="pureUrl" type="text" readonly aria-label="纯享版链接">
+            <button id="pureCopy" class="btn-primary" type="button">复制纯享链接</button>
+          </div>
+          <p class="share-sub-note" id="pureMeta"></p>
+          <p class="share-sub-note">不含背景音乐（音乐只在本机播放）；链接较长时请整段复制，不要手动截断。</p>
+        </section>
+
+        <section class="share-block" aria-label="编辑版链接">
+          <div class="share-block-head">
+            <h3>编辑版 <span class="share-tag ghost">业务自己留用 / 同事交接</span></h3>
+            <p class="share-block-desc">对方打开后仍可进入「定制」改主题、祝福、字体、照片与音乐。</p>
+          </div>
+          <div class="share-link-row">
+            <input id="shareUrl" type="text" readonly aria-label="编辑版链接">
+            <button id="shareCopy" class="btn-primary" type="button">复制链接</button>
+          </div>
+          <div class="share-chips" id="shareChips"></div>
+        </section>
+
+        <p class="privacy-note modal-note"><span aria-hidden="true">🔒</span> 照片与音乐不会随分享链接同步：纯享版仅把照片压缩后写进链接本身（不经过任何服务器），背景音乐始终只在本机播放；两者都不包含音频、摄像头画面或上传。</p>
       </div>
     </div>
 

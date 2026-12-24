@@ -215,8 +215,32 @@ export function sanitizeConfig(raw, base = DEFAULT_CONFIG) {
   return out;
 }
 
-/** 生成分享用的 hash 参数（不含 #） */
-export function encodeShareConfig(config) {
+const B64U = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+function toBase64Url(b64) {
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(str) {
+  let s = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return s;
+}
+
+/** 只接受我们自己写出的紧凑 JPEG（data:image/jpeg;base64,…），其它一律丢弃 */
+export function compactPhotoToToken(dataUrl) {
+  if (typeof dataUrl !== 'string') return '';
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!m || m[1].length > 60000) return '';
+  return toBase64Url(m[1]);
+}
+
+/**
+ * 生成分享用的 hash 参数（不含 #）
+ * @param {object} config
+ * @param {{ mode?: 'view', photos?: string[] }} [opts] view = 纯享模式（客户只可互动）；photos 为压缩后的 JPEG dataURL
+ */
+export function encodeShareConfig(config, opts = {}) {
   const p = new URLSearchParams();
   p.set('v', '1');
   p.set('theme', config.theme);
@@ -226,11 +250,19 @@ export function encodeShareConfig(config) {
   p.set('font', config.font);
   p.set('size', String(config.fontSize));
   p.set('color', config.color.replace('#', ''));
+  if (opts.mode === 'view') {
+    p.set('mode', 'view');
+    const tokens = (Array.isArray(opts.photos) ? opts.photos : [])
+      .map(compactPhotoToToken)
+      .filter(Boolean)
+      .slice(0, MAX_PHOTOS);
+    if (tokens.length) p.set('ph', tokens.join('.'));
+  }
   return p.toString();
 }
 
-/** 解析分享链接的 hash；无效则返回 null */
-export function decodeShareConfig(hash) {
+/** 解析分享链接 hash 的完整载荷；无效则返回 null */
+export function decodeSharePayload(hash) {
   if (!hash || hash.length < 2) return null;
   try {
     const p = new URLSearchParams(hash.replace(/^#/, ''));
@@ -246,10 +278,26 @@ export function decodeShareConfig(hash) {
       color: p.get('color') ?? DEFAULT_CONFIG.color,
     };
     if (!FONTS[raw.font]) raw.font = DEFAULT_CONFIG.font;
-    return sanitizeConfig(raw, { ...DEFAULT_CONFIG, line1: '', line2: '', to: '' });
+    const config = sanitizeConfig(raw, { ...DEFAULT_CONFIG, line1: '', line2: '', to: '' });
+    const mode = p.get('mode') === 'view' ? 'view' : 'edit';
+    let photos = [];
+    if (mode === 'view' && p.get('ph')) {
+      photos = p.get('ph')
+        .split('.')
+        .filter((t) => /^[A-Za-z0-9_-]{80,80000}$/.test(t))
+        .slice(0, MAX_PHOTOS)
+        .map((t) => `data:image/jpeg;base64,${fromBase64Url(t)}`);
+    }
+    return { config, mode, photos };
   } catch (err) {
     return null;
   }
+}
+
+/** 解析分享链接的 hash；无效则返回 null（仅返回配置，兼容旧调用） */
+export function decodeShareConfig(hash) {
+  const payload = decodeSharePayload(hash);
+  return payload ? payload.config : null;
 }
 
 export function hexToRgba(hex, alpha = 1) {

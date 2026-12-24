@@ -4,7 +4,7 @@
 import {
   THEMES, THEME_ORDER, FONTS, FONT_ORDER, COLOR_PRESETS, DEFAULT_CONFIG,
   MAX_PHOTOS, MAX_LEN,
-  sanitizeConfig, encodeShareConfig, decodeShareConfig, hexToRgba, normalizeHex, clamp,
+  sanitizeConfig, encodeShareConfig, decodeSharePayload, hexToRgba, normalizeHex, clamp,
 } from './config.js';
 import { AuroraStage } from './stage.js';
 import { GestureController } from './gestures.js';
@@ -24,6 +24,12 @@ let volume = 0.6;
 let toastTimer = 0;
 let saveTimer = 0;
 let shareUrlValue = '';
+let pureUrlValue = '';
+let pureIncludedCount = 0;
+// 纯享模式（mode=view）：客户只看到 3D 场景、祝福与照片挂饰，只能与树互动，没有任何编辑入口
+let pureMode = false;
+let purePhotos = [];
+const PURE_URL_MAX = 46000; // 控制在 4.6 万字符内，避免聊天软件截断超长链接
 
 // ------------------------------------------------------------------ 基础工具
 
@@ -73,17 +79,26 @@ function loadConfig() {
   } catch (err) { /* ignore */ }
   let cfg = sanitizeConfig(saved || {}, DEFAULT_CONFIG);
 
-  const fromHash = decodeShareConfig(location.hash);
-  if (fromHash) {
-    cfg = fromHash;
-    try {
-      history.replaceState(null, '', location.pathname + location.search);
-    } catch (err) { /* file:// 下可能失败，忽略 */ }
+  const payload = decodeSharePayload(location.hash);
+  if (payload) {
+    cfg = payload.config;
+    if (payload.mode === 'view') {
+      // 纯享链接：保留 hash（刷新后仍是个性化页面），并尽早给页面打上纯享标记
+      pureMode = true;
+      purePhotos = payload.photos;
+      document.documentElement.classList.add('pure');
+      if (document.body) document.body.classList.add('pure');
+    } else {
+      try {
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch (err) { /* file:// 下可能失败，忽略 */ }
+    }
   }
   return cfg;
 }
 
 function saveConfig() {
+  if (pureMode) return; // 纯享模式不改写客户本机的偏好
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try {
@@ -168,6 +183,7 @@ function syncThemeChips() {
 }
 
 function selectTheme(id) {
+  if (pureMode) return;
   const theme = THEMES[id];
   if (!theme) return;
   if (stage && stage.theme === theme && config.theme === id) {
@@ -183,6 +199,7 @@ function selectTheme(id) {
 }
 
 function setColor(value) {
+  if (pureMode) return;
   const color = normalizeHex(value);
   if (!color) return;
   config.color = color;
@@ -226,6 +243,7 @@ function toggleScatter() {
 // ------------------------------------------------------------------ 面板与弹层
 
 function openPanel(sectionId) {
+  if (pureMode) return;
   const panel = $('panel');
   panel.classList.add('open');
   panel.setAttribute('aria-hidden', 'false');
@@ -262,9 +280,22 @@ function togglePanel() {
   else openPanel();
 }
 
-function openShare() {
-  shareUrlValue = buildShareUrl();
-  $('shareUrl').value = shareUrlValue;
+async function openShare() {
+  if (pureMode) return;
+  const editUrl = buildShareUrl();
+  shareUrlValue = editUrl;
+  $('shareUrl').value = editUrl;
+
+  // 纯享链接：只保留场景、祝福文字与照片挂饰，客户打开后没有任何编辑入口
+  const pure = await buildPureShareUrl();
+  pureUrlValue = pure.url;
+  pureIncludedCount = pure.included;
+  $('pureUrl').value = pure.url;
+  const pureMeta = [];
+  pureMeta.push(pure.included ? `含 ${pure.included} 张照片挂饰（已压缩进链接）` : '未含照片挂饰');
+  pureMeta.push(`链接 ${pure.url.length.toLocaleString('en-US')} 字符`);
+  if (pure.dropped) pureMeta.push(`有 ${pure.dropped} 张照片因链接过长未写入，建议减少照片后重新生成`);
+  $('pureMeta').textContent = pureMeta.join(' · ');
 
   const theme = THEMES[config.theme];
   const font = FONTS[config.font];
@@ -287,6 +318,7 @@ function openShare() {
 
   $('shareModal').hidden = false;
   $('shareCopy').textContent = '复制链接';
+  $('pureCopy').textContent = '复制纯享链接';
   setTimeout(() => { try { $('shareUrl').focus(); $('shareUrl').select(); } catch (err) { /* ignore */ } }, 60);
 }
 
@@ -299,8 +331,54 @@ function buildShareUrl() {
   return `${base}#${encodeShareConfig(config)}`;
 }
 
-async function copyShareUrl() {
-  const input = $('shareUrl');
+/** 把照片压成适合塞进链接的小尺寸 JPEG（240px 方图，q0.62），单张约 5–8 KB */
+function compactPhotoForShare(dataUrl) {
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const S = 240;
+          const c = document.createElement('canvas');
+          c.width = c.height = S;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#0b1a2c';
+          ctx.fillRect(0, 0, S, S);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          const s = Math.max(S / img.naturalWidth, S / img.naturalHeight);
+          const dw = img.naturalWidth * s;
+          const dh = img.naturalHeight * s;
+          ctx.drawImage(img, (S - dw) / 2, (S - dh) / 2, dw, dh);
+          resolve(c.toDataURL('image/jpeg', 0.62));
+        } catch (err) { resolve(''); }
+      };
+      img.onerror = () => resolve('');
+      img.src = dataUrl;
+    } catch (err) { resolve(''); }
+  });
+}
+
+/** 生成纯享链接：mode=view；照片写入 hash，超长时从最后一张开始舍弃，保证链接可发送 */
+async function buildPureShareUrl() {
+  const base = location.href.split('#')[0];
+  const compact = [];
+  for (const url of photos.slice(0, MAX_PHOTOS)) {
+    const data = await compactPhotoForShare(url);
+    if (data) compact.push(data);
+  }
+  let list = compact.slice();
+  let url = '';
+  for (;;) {
+    url = `${base}#${encodeShareConfig(config, { mode: 'view', photos: list })}`;
+    if (url.length <= PURE_URL_MAX || list.length === 0) break;
+    list.pop();
+  }
+  return { url, included: list.length, dropped: compact.length - list.length };
+}
+
+async function copyToClipboard(inputId) {
+  const input = $(inputId);
   const url = input.value;
   let ok = false;
   try {
@@ -316,14 +394,36 @@ async function copyShareUrl() {
       ok = false;
     }
   }
+  if (!ok) {
+    try { input.focus(); input.select(); } catch (err) { /* ignore */ }
+  }
+  return ok;
+}
+
+function flashButton(id, doneText, normalText) {
+  const btn = $(id);
+  if (!btn) return;
+  btn.textContent = doneText;
+  setTimeout(() => { btn.textContent = normalText; }, 2000);
+}
+
+async function copyShareUrl() {
+  const ok = await copyToClipboard('shareUrl');
   if (ok) {
-    showToast('分享链接已复制 · 照片与音乐不会同步');
-    $('shareCopy').textContent = '已复制 ✓';
-    setTimeout(() => { $('shareCopy').textContent = '复制链接'; }, 2000);
+    showToast('编辑版链接已复制 · 照片与音乐不会同步');
+    flashButton('shareCopy', '已复制 ✓', '复制链接');
   } else {
-    input.focus();
-    input.select();
     showToast('自动复制失败，请按 Ctrl / Cmd + C 手动复制');
+  }
+}
+
+async function copyPureUrl() {
+  const ok = await copyToClipboard('pureUrl');
+  if (ok) {
+    showToast(`纯享链接已复制${pureIncludedCount ? ` · 含 ${pureIncludedCount} 张照片` : ''}`);
+    flashButton('pureCopy', '已复制 ✓', '复制纯享链接');
+  } else {
+    showToast('自动复制失败，请全选输入框内容后按 Ctrl / Cmd + C 手动复制');
   }
 }
 
@@ -392,6 +492,7 @@ function drawGreetingOnCanvas(ctx, W, H, scale) {
 }
 
 async function savePNG() {
+  if (pureMode) return;
   if (!stage) {
     showToast('场景尚未就绪，请稍后再试');
     return;
@@ -817,7 +918,7 @@ function ensureGesture() {
 }
 
 function startGesture() {
-  if (gestureOn) return;
+  if (pureMode || gestureOn) return;
   gestureOn = true;
   $('gestureCard').hidden = false;
   syncGestureButtons();
@@ -835,6 +936,7 @@ function stopGesture(silent = false) {
 }
 
 function toggleGesture() {
+  if (pureMode) return;
   if (gestureOn) stopGesture();
   else startGesture();
 }
@@ -972,6 +1074,7 @@ function bindEvents() {
   // 分享弹层
   $('shareClose').addEventListener('click', closeShare);
   $('shareCopy').addEventListener('click', copyShareUrl);
+  $('pureCopy').addEventListener('click', copyPureUrl);
   $('shareModal').addEventListener('pointerdown', (e) => {
     if (e.target === $('shareModal')) closeShare();
   });
@@ -998,6 +1101,20 @@ function bindEvents() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // 焦点在按钮上时，保留空格 / 回车的原生按钮激活行为
     if (tag === 'BUTTON' && (e.code === 'Space' || e.key === 'Enter')) return;
+
+    // 纯享模式：只保留「空格 聚散」「R 重置视角」，其余快捷键一律无效
+    if (pureMode) {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggleScatter();
+        return;
+      }
+      if (!e.repeat && (e.key === 'r' || e.key === 'R')) {
+        if (stage) stage.resetView();
+        return;
+      }
+      return;
+    }
 
     const modalOpen = !$('shareModal').hidden;
     if (e.key === 'Escape') {
@@ -1067,6 +1184,10 @@ function boot() {
     status('正在读取你的定制…', 16);
     config = loadConfig();
     isMobile = detectMobile();
+    if (pureMode) {
+      const note = $('loaderNote');
+      if (note) note.textContent = '首屏约 1.5 MB，全部资源本地托管，不依赖 CDN';
+    }
 
     // 音量
     try {
@@ -1092,6 +1213,13 @@ function boot() {
       onContextLost: () => showToast('图形上下文丢失，请刷新页面恢复', 5000),
     });
 
+    // 纯享链接里携带的照片挂饰（已压缩），直接挂到树上；不读写本机 IndexedDB
+    if (pureMode && purePhotos.length) {
+      photos = purePhotos.slice(0, MAX_PHOTOS);
+      renderPhotoThumbs();
+      stage.setPhotos(photos.slice()).catch((err) => console.warn('[photos]', err));
+    }
+
     status('正在点亮圣诞树…', 78);
     // 开场：先以星云形态散开，再聚合成树
     stage.snapScatter(1);
@@ -1113,6 +1241,8 @@ function boot() {
   window.__AURORA__ = {
     getState: () => ({
       ready: !!(window.__AURORA_BOOT__ && window.__AURORA_BOOT__.ready),
+      mode: pureMode ? 'view' : 'edit',
+      pure: pureMode,
       theme: config.theme,
       font: config.font,
       fontSize: config.fontSize,
@@ -1140,6 +1270,7 @@ function boot() {
     setScatter: (v) => setScatterState(v),
     savePNG,
     buildShareUrl,
+    buildPureShareUrl,
   };
 
   // 首次渲染两帧后收起加载层
@@ -1158,8 +1289,8 @@ function boot() {
     });
   });
 
-  // 异步恢复本机照片与音乐（不阻塞首屏）
-  restoreLocalMedia().catch((err) => console.warn('[restore]', err));
+  // 异步恢复本机照片与音乐（不阻塞首屏）；纯享模式只用链接里携带的照片，不读取本机媒体
+  if (!pureMode) restoreLocalMedia().catch((err) => console.warn('[restore]', err));
 
   // 字体加载完成后重新排版一次（系统字体通常瞬时完成，作为兜底）
   if (document.fonts && document.fonts.ready) {

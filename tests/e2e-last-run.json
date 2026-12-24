@@ -1,8 +1,8 @@
 {
-  "time": "2026-12-24T04:46:58.788Z",
+  "time": "2026-12-24T06:55:39.253Z",
   "base": "http://127.0.0.1:8137/index.html",
   "metrics": {
-    "readyMs": 3625,
+    "readyMs": 3763,
     "headlessFps": 4
   },
   "passed": 51,
@@ -12,7 +12,7 @@
     {
       "name": "A1 首屏加载并进入 ready",
       "ok": true,
-      "detail": "3625 ms"
+      "detail": "3763 ms"
     },
     {
       "name": "A2 默认配置正确",
@@ -22,12 +22,12 @@
     {
       "name": "A3 开场星云 → 自动聚合为树",
       "ok": true,
-      "detail": "scatter=0.019707224196062828"
+      "detail": "scatter=0.019701115903396297"
     },
     {
       "name": "A4 鼠标拖拽旋转视角",
       "ok": true,
-      "detail": "theta 0.2655 → -0.8518"
+      "detail": "theta 0.2646 → -0.8527"
     },
     {
       "name": "A5 滚轮缩放",
@@ -47,7 +47,7 @@
     {
       "name": "A8 空格键 → 重新聚合为树",
       "ok": true,
-      "detail": "scatter=0.017489477722694716"
+      "detail": "scatter=0.017474249517885742"
     },
     {
       "name": "A9 定制面板可打开，包含 5 套主题",
@@ -122,12 +122,12 @@
     {
       "name": "A23 点击存图 → 下载 PNG",
       "ok": true,
-      "detail": "aurora-noel-20261224-124330.png · 1982 KB"
+      "detail": "aurora-noel-20261224-145210.png · 1988 KB"
     },
     {
       "name": "A24 S 键导出 PNG",
       "ok": true,
-      "detail": "aurora-noel-20261224-124334.png · 1983 KB"
+      "detail": "aurora-noel-20261224-145214.png · 1987 KB"
     },
     {
       "name": "A25 生成分享链接（含 hash 参数）",
@@ -197,7 +197,7 @@
     {
       "name": "B7 手势不可用时按钮散开仍正常",
       "ok": true,
-      "detail": "scatter=0.8184160464575513"
+      "detail": "scatter=0.8184593293783706"
     },
     {
       "name": "C1 移动端粒子数自动降档 + DPR 封顶",
@@ -212,7 +212,7 @@
     {
       "name": "C3 单指拖动旋转",
       "ok": true,
-      "detail": "theta 0.2701 → -0.1724"
+      "detail": "theta 0.2856 → -0.1569"
     },
     {
       "name": "C4 双指张开放大（zoom 减小）",
@@ -222,12 +222,12 @@
     {
       "name": "C5 移动端点击散开",
       "ok": true,
-      "detail": "scatter=0.8521814838650864"
+      "detail": "scatter=0.85213565302167"
     },
     {
       "name": "C6 移动端面板为底部抽屉且不超出视口",
       "ok": true,
-      "detail": "{\"x\":8,\"y\":179.67982482910156,\"width\":374,\"height\":658.3124847412109}"
+      "detail": "{\"x\":8,\"y\":180.71127319335938,\"width\":374,\"height\":658.3125305175781}"
     },
     {
       "name": "C7 移动端面板遮罩显示",

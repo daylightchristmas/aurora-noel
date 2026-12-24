@@ -1,6 +1,9 @@
 # 测试说明（tests/）
 
-`e2e.js` 是本项目的端到端验收脚本，基于 Playwright，覆盖桌面端、手势、移动端仿真、资源失败降级共 51 项断言，并生成 `screenshots/` 下的验收截图。
+本目录有两个基于 Playwright 的验收脚本：
+
+- `e2e.js`：主流程端到端验收，覆盖桌面端、手势、移动端仿真、资源失败降级共 51 项断言，生成 `screenshots/01…25` 截图；
+- `pure-view.test.js`：纯享版链接（`mode=view`）专项验收，覆盖编辑者生成链接、客户打开只见树与祝福、编辑入口全部失效等 22 项断言，生成 `screenshots/26…29-pure-*.png`。
 
 ## 运行前提
 
@@ -26,11 +29,16 @@
 node e2e.js
 # 结果同时打印到终端，并写入 tests/e2e-last-run.json；退出码 0 = 全部通过
 
+# 纯享链接专项（本地服务器或线上地址均可）：
+node pure-view.test.js
+# 或指定线上地址，并把截图写到别处：
+BASE_URL="https://daylightchristmas.github.io/aurora-noel/" OUT_DIR="../screenshots-live" node pure-view.test.js
+
 # 调试单个场景（可省略）：
 CHROME_PATH="/path/to/chrome" BASE_URL="http://127.0.0.1:8137/index.html" node e2e.js
 ```
 
-运行约 2–4 分钟（无头软件渲染较慢）。测试会写入 `screenshots/01…24` 截图，并更新 `tests/e2e-last-run.json`。
+`e2e.js` 运行约 3–6 分钟、`pure-view.test.js` 约 2–3 分钟（无头软件渲染较慢）。测试会写入 `screenshots/` 截图，并更新 `tests/e2e-last-run.json`（`pure-view.test.js` 只输出到终端与截图）。
 
 ## 覆盖范围
 
@@ -40,6 +48,7 @@ CHROME_PATH="/path/to/chrome" BASE_URL="http://127.0.0.1:8137/index.html" node e
 | B 手势 | 合成 21 点关键点的分类器单测（open / fist / none）、假摄像头 + 本地 MediaPipe 模型加载与检测循环、关闭释放、权限拒绝降级、降级后按钮仍可控制 |
 | C 移动端 | 390×844 DPR3 触控仿真：粒子降档与 DPR 封顶、单指旋转、双指缩放、按钮散开、底部抽屉、遮罩、切主题与改字、无横向溢出；360×640 小屏布局 |
 | D 资源失败 | 拦截 `three.module.js` 验证错误提示与重试恢复 |
+| 纯享链接（`pure-view.test.js`） | 编辑者侧 8 项：纯享链接带 `mode=view` 与 `ph`、长度 ≤ 4.6 万字符、编辑版链接保持原格式、弹层说明；客户侧 14 项：新会话还原主题/祝福/字体/照片、全部编辑 UI 与快捷键失效、强行点击/加类也被拦截、按钮/空格/拖拽互动正常、刷新再还原、不写客户 `localStorage`、移动端布局、0 报错 |
 
 ## 未自动化 / 待实机验证
 
