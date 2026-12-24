@@ -11,6 +11,11 @@ const OUT = process.env.OUT_DIR ? path.resolve(process.env.OUT_DIR) : path.resol
 fs.mkdirSync(OUT, { recursive: true });
 const results = [];
 const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
+// 软件渲染下开场「由散开聚成树」的动画帧率偏低，测照片不透明度前先等聚合完成（照片在散开态会淡出）
+const waitGathered = async (pg, timeout = 20000) => {
+  await pg.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().scatter < 0.03, null, { timeout }).catch(() => {});
+  await pg.waitForTimeout(350);
+};
 
 // 音频探针：在页面里包住 AudioContext 并在输出端挂一个 AnalyserNode，
 // 用来验证“真的有声音输出”，而不只是 bgmPlaying 标志为 true（曾因默认音量为 0 全程静音）。
@@ -70,16 +75,37 @@ async function measureAudio(page, ms = 1500) {
   const vol0 = await page.evaluate(() => ({ slider: document.getElementById('rangeVolume').value, saved: localStorage.getItem('aurora.volume') }));
   check('E14 首次打开默认音量不是 0（避免内置旋律 / 背景音乐全局静音）', Number(vol0.slider) > 0 && vol0.saved === null, JSON.stringify(vol0));
   const brand0 = await page.evaluate(() => {
-    const el = document.querySelector('.brand-text strong');
     const img = document.querySelector('.brand-mark img');
-    return { text: el ? el.textContent.trim() : '', logo: !!(img && img.complete && img.naturalWidth > 0), title: document.title, fallback: document.querySelector('.brand-mark').classList.contains('logo-fallback') };
+    const wrap = document.querySelector('.brand-mark');
+    const cs = wrap ? getComputedStyle(wrap) : null;
+    return {
+      logo: !!(img && img.complete && img.naturalWidth > 0),
+      nw: img ? img.naturalWidth : 0, nh: img ? img.naturalHeight : 0,
+      alt: img ? img.alt : '',
+      bg: cs ? cs.backgroundColor : '',
+      bgImg: cs ? cs.backgroundImage : '',
+      h: wrap ? Math.round(wrap.getBoundingClientRect().height) : 0,
+      w: wrap ? Math.round(wrap.getBoundingClientRect().width) : 0,
+      title: document.title,
+      fallback: wrap ? wrap.classList.contains('logo-fallback') : true,
+      hasOldTile: !!document.querySelector('.brand-mark.logo-fallback'),
+    };
   });
-  check('E15 品牌换成 Daylight Furniture 且 logo 图片正常加载', brand0.text === 'Daylight Furniture' && brand0.logo && !brand0.fallback && /Daylight Furniture/.test(brand0.title), JSON.stringify(brand0));
+  check('E15 左上角为 Daylight 横版透明底 logo（无白底块、比例约 3.8:1）且图片正常加载',
+    brand0.logo && brand0.nw === 859 && brand0.nh === 226 && /Daylight/.test(brand0.alt) && brand0.bg === 'rgba(0, 0, 0, 0)' && brand0.bgImg === 'none' && brand0.h >= 36 && brand0.h <= 48 && brand0.w > brand0.h * 3 && !brand0.fallback && /Daylight Furniture/.test(brand0.title),
+    JSON.stringify(brand0));
 
   // 上照片
   await page.setInputFiles('#inputPhoto', [path.join(FIX, 'photo1.jpg'), path.join(FIX, 'photo2.jpg')]);
   await page.waitForFunction(() => window.__AURORA__.getState().photos === 2, null, { timeout: 20000 });
   check('E2 编辑者上传 2 张照片', true);
+  await page.waitForFunction(() => window.__AURORA__.photoInfo().length === 2, null, { timeout: 10000 });
+  await waitGathered(page);
+  const p2 = await page.evaluate(() => window.__AURORA__.photoInfo());
+  const angDiff2 = Math.abs(Math.atan2(Math.sin(p2[1].angle - p2[0].angle), Math.cos(p2[1].angle - p2[0].angle)));
+  check('E19 2 张照片均匀分布在树的两面（夹角约 180°、高度错开、都有可见度）',
+    p2.length === 2 && Math.abs(angDiff2 - Math.PI) < 0.05 && p2[0].t !== p2[1].t && p2.every((q) => q.visible && q.opacity >= 0.45) && p2.some((q) => q.facing > 0.6) && p2.some((q) => q.facing < -0.6),
+    JSON.stringify({ angDiff2: +angDiff2.toFixed(3), info: p2 }));
 
   // 改主题、祝福、字体
   await page.click('#btnSettings');
@@ -319,6 +345,72 @@ async function measureAudio(page, ms = 1500) {
   // 第一次点语言按钮也算首次触碰 → 内置旋律自动响起，所以按钮显示暂停态的英文 Pause Music
   check('C29 客户在 lang=es 链接里仍可切回 English，且首次触碰语言按钮同样触发音乐', esToEn.lang === 'en' && esToEn.scatter === 'Scatter the Lights' && esToEn.music === 'Pause Music' && esToEn.playing === true && esToEn.btn === 'EN' && esErrs.length === 0, JSON.stringify({ ...esToEn, errs: esErrs }));
   await esCtx2.close();
+
+  // ---------- 6 张高细节照片：纯享链接必须完整带上 6 张，并沿树 360° 前后均匀分布 ----------
+  await page.click('#btnSettings');
+  await page.waitForSelector('#panel.open');
+  await page.setInputFiles('#inputPhoto', [3, 4, 5, 6].map((n) => path.join(FIX, `photo${n}.jpg`)));
+  await page.waitForFunction(() => window.__AURORA__.getState().photos === 6, null, { timeout: 40000 });
+  await page.waitForFunction(() => window.__AURORA__.photoInfo().length === 6, null, { timeout: 15000 });
+  await waitGathered(page);
+  const p6 = await page.evaluate(() => window.__AURORA__.photoInfo());
+  const angles6 = p6.map((q) => q.angle).sort((a, b) => a - b);
+  const gaps6 = angles6.map((a, i) => (i === angles6.length - 1 ? angles6[0] + Math.PI * 2 - a : angles6[i + 1] - a));
+  const maxGap6 = Math.max(...gaps6), minGap6 = Math.min(...gaps6);
+  const front6 = p6.filter((q) => q.facing > 0.15).length, back6 = p6.filter((q) => q.facing < -0.15).length;
+  const distinctT6 = new Set(p6.map((q) => q.t)).size;
+  check('E20 6 张照片在编辑页沿树 360° 均匀分布（相邻夹角约 60°、正面与背面都有、高度全部错开、无遮挡消失）',
+    p6.length === 6 && maxGap6 < Math.PI / 3 + 0.06 && minGap6 > Math.PI / 3 - 0.06 && front6 >= 2 && back6 >= 2 && Math.max(...p6.map((q) => q.facing)) > 0.8 && Math.min(...p6.map((q) => q.facing)) < -0.8 && distinctT6 === 6 && p6.every((q) => q.visible && q.opacity >= 0.45),
+    JSON.stringify({ gapsDeg: gaps6.map((g) => +(g * 180 / Math.PI).toFixed(1)), front6, back6, distinctT6, minOpacity: Math.min(...p6.map((q) => q.opacity)), facings: p6.map((q) => q.facing) }));
+
+  await page.click('#btnPanelClose');
+  await page.waitForFunction(() => !document.getElementById('panel').classList.contains('open'));
+  await page.click('#btnShare');
+  await page.waitForFunction(() => !document.getElementById('shareModal').hidden, null, { timeout: 20000 });
+  const pure6Url = await page.inputValue('#pureUrl');
+  const pure6Meta = await page.locator('#pureMeta').innerText();
+  const pure6Hash = pure6Url.slice(pure6Url.indexOf('#') + 1);
+  const ph6Raw = (pure6Hash.match(/(?:^|&)ph=([^&]*)/) || [])[1] || '';
+  const ph6Tokens = ph6Raw ? ph6Raw.split('.') : [];
+  await page.screenshot({ path: path.join(OUT, '33-pure-share-6-photos.png') });
+  check('E20b 6 张高细节照片全部写入纯享链接（不再因超长只保留 4 张），链接仍在 4.6 万字符预算内',
+    ph6Tokens.length === 6 && ph6Tokens.every((t) => /^[A-Za-z0-9_-]{80,}$/.test(t)) && pure6Url.length <= 46000 && pure6Url.length > 20000 && /含 6 张照片挂饰/.test(pure6Meta) && !/未写入/.test(pure6Meta),
+    JSON.stringify({ len: pure6Url.length, tokens: ph6Tokens.map((t) => t.length), meta: pure6Meta }));
+  await page.click('#shareClose');
+
+  const sixCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const sixp = await sixCtx.newPage();
+  const sixErrs = [];
+  sixp.on('pageerror', (e) => sixErrs.push(String(e)));
+  sixp.on('console', (m) => { if (m.type() === 'error') sixErrs.push(m.text()); });
+  await sixp.goto(pure6Url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await sixp.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 90000 });
+  await sixp.waitForFunction(() => window.__AURORA__.getState().photos === 6 && window.__AURORA__.photoInfo().length === 6, null, { timeout: 30000 });
+  await sixp.waitForTimeout(1200);
+  await waitGathered(sixp);
+  const sixState = await sixp.evaluate(() => ({ st: window.__AURORA__.getState(), info: window.__AURORA__.photoInfo(), hashLen: location.hash.length }));
+  const sixFront = sixState.info.filter((q) => q.facing > 0.15).length, sixBack = sixState.info.filter((q) => q.facing < -0.15).length;
+  check('C30 客户打开 6 张照片的纯享链接：6 张全部还原挂上树（state.photos=6、sprites=6）',
+    sixState.st.pure === true && sixState.st.photos === 6 && sixState.info.length === 6 && sixState.hashLen - 1 === pure6Hash.length,
+    JSON.stringify({ pure: sixState.st.pure, photos: sixState.st.photos, sprites: sixState.info.length, hashLen: sixState.hashLen, urlHashLen: pure6Hash.length }));
+  check('C31 纯享页 6 张照片前后均匀分布：朝向镜头至少 2 张、背面至少 2 张，全部可见（背面半透明透出）',
+    sixFront >= 2 && sixBack >= 2 && Math.max(...sixState.info.map((q) => q.facing)) > 0.8 && Math.min(...sixState.info.map((q) => q.facing)) < -0.8 &&
+    sixState.info.every((q) => q.visible && q.opacity >= 0.45) &&
+    (() => { const a = sixState.info.map((q) => q.angle).sort((x, y) => x - y); const g = a.map((v, i) => (i === a.length - 1 ? a[0] + Math.PI * 2 - v : a[i + 1] - v)); return Math.max(...g) < Math.PI / 3 + 0.06 && Math.min(...g) > Math.PI / 3 - 0.06; })(),
+    JSON.stringify({ front: sixFront, back: sixBack, info: sixState.info }));
+  await sixp.screenshot({ path: path.join(OUT, '34-pure-customer-6-photos.png') });
+
+  // 拖拽旋转约半圈：原来背面的照片应转到正面，验证前后分布真实存在
+  const beforeFace = sixState.info.map((q) => q.facing);
+  await sixp.mouse.move(1200, 470); await sixp.mouse.down(); await sixp.mouse.move(500, 470, { steps: 14 }); await sixp.mouse.up();
+  await sixp.waitForTimeout(1400);
+  const afterInfo = await sixp.evaluate(() => window.__AURORA__.photoInfo());
+  const afterFace = afterInfo.map((q) => q.facing);
+  const flipped = beforeFace.filter((f, i) => Math.abs(f) > 0.3 && afterFace[i] * f < 0).length;
+  await sixp.screenshot({ path: path.join(OUT, '35-pure-customer-6-photos-rotated.png') });
+  check('C32 拖拽旋转半圈后，原本在背面的照片转到正面（前后分布随视角真实切换）', flipped >= 4 && afterInfo.filter((q) => q.visible && q.opacity >= 0.45).length === 6 && sixErrs.length === 0,
+    JSON.stringify({ flipped, before: beforeFace, after: afterFace, errs: sixErrs.slice(0, 2) }));
+  await sixCtx.close();
 
   // ---------- 移动端纯享 ----------
   const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });

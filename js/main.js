@@ -5,7 +5,7 @@ import {
   THEMES, THEME_ORDER, FONTS, FONT_ORDER, COLOR_PRESETS, DEFAULT_CONFIG,
   BGM_TRACKS, BGM_ORDER, PURE_LANGS, PURE_LANG_ORDER,
   MAX_PHOTOS, MAX_LEN,
-  sanitizeConfig, encodeShareConfig, decodeSharePayload, hexToRgba, normalizeHex, clamp,
+  sanitizeConfig, encodeShareConfig, decodeSharePayload, compactPhotoToToken, hexToRgba, normalizeHex, clamp,
 } from './config.js';
 import { AuroraStage } from './stage.js';
 import { GestureController } from './gestures.js';
@@ -359,50 +359,93 @@ function buildShareUrl() {
   return `${base}#${encodeShareConfig(config)}`;
 }
 
-/** 把照片压成适合塞进链接的小尺寸 JPEG（240px 方图，q0.62），单张约 5–8 KB */
-function compactPhotoForShare(dataUrl) {
+// 分享照片压缩档位：从清晰到省流逐级降低（默认 240px q0.62，单张约 5–8 千字符）。
+// 实测 6 张复杂照片按固定 240px 会超过 4.6 万字符预算、被舍弃到只剩 4 张；
+// 现在按链接总预算逐档微调，保证 6 张都能写进链接。
+const SHARE_PHOTO_STEPS = [
+  { size: 240, q: 0.62 }, { size: 240, q: 0.54 }, { size: 220, q: 0.56 }, { size: 220, q: 0.48 },
+  { size: 200, q: 0.52 }, { size: 200, q: 0.44 }, { size: 180, q: 0.47 }, { size: 180, q: 0.40 },
+  { size: 160, q: 0.44 }, { size: 160, q: 0.36 }, { size: 144, q: 0.40 }, { size: 128, q: 0.36 },
+  { size: 112, q: 0.32 }, { size: 96, q: 0.30 },
+];
+
+function loadShareImage(dataUrl) {
   return new Promise((resolve) => {
     try {
       const img = new Image();
-      img.onload = () => {
-        try {
-          const S = 240;
-          const c = document.createElement('canvas');
-          c.width = c.height = S;
-          const ctx = c.getContext('2d');
-          ctx.fillStyle = '#0b1a2c';
-          ctx.fillRect(0, 0, S, S);
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          const s = Math.max(S / img.naturalWidth, S / img.naturalHeight);
-          const dw = img.naturalWidth * s;
-          const dh = img.naturalHeight * s;
-          ctx.drawImage(img, (S - dw) / 2, (S - dh) / 2, dw, dh);
-          resolve(c.toDataURL('image/jpeg', 0.62));
-        } catch (err) { resolve(''); }
-      };
-      img.onerror = () => resolve('');
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
       img.src = dataUrl;
-    } catch (err) { resolve(''); }
+    } catch (err) { resolve(null); }
   });
 }
 
-/** 生成纯享链接：mode=view；照片写入 hash，超长时从最后一张开始舍弃，保证链接可发送 */
+/** 把照片按指定档位压成正方形 JPEG 并转成可进 hash 的 token */
+function encodeSharePhoto(img, step) {
+  const idx = Math.min(step, SHARE_PHOTO_STEPS.length - 1);
+  const { size: S, q } = SHARE_PHOTO_STEPS[idx];
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0b1a2c';
+    ctx.fillRect(0, 0, S, S);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const s = Math.max(S / img.naturalWidth, S / img.naturalHeight);
+    const dw = img.naturalWidth * s;
+    const dh = img.naturalHeight * s;
+    ctx.drawImage(img, (S - dw) / 2, (S - dh) / 2, dw, dh);
+    const token = compactPhotoToToken(c.toDataURL('image/jpeg', q));
+    return token ? { token, step: idx } : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/** 生成纯享链接：mode=view；6 张照片全部尽量写入 hash，超预算时优先逐档压缩最占字符的照片 */
 async function buildPureShareUrl() {
   const base = location.href.split('#')[0];
-  const compact = [];
-  for (const url of photos.slice(0, MAX_PHOTOS)) {
-    const data = await compactPhotoForShare(url);
-    if (data) compact.push(data);
+  const baseUrl = `${base}#${encodeShareConfig(config, { mode: 'view', photos: [] })}`;
+  const urls = photos.slice(0, MAX_PHOTOS);
+  if (!urls.length) return { url: baseUrl, included: 0, dropped: 0 };
+
+  const items = [];
+  for (const url of urls) {
+    const img = await loadShareImage(url);
+    if (!img) continue;
+    const enc = encodeSharePhoto(img, 0);
+    if (enc) items.push({ img, ...enc });
   }
-  let list = compact.slice();
-  let url = '';
-  for (;;) {
-    url = `${base}#${encodeShareConfig(config, { mode: 'view', photos: list })}`;
-    if (url.length <= PURE_URL_MAX || list.length === 0) break;
-    list.pop();
+  if (!items.length) return { url: baseUrl, included: 0, dropped: 0 };
+
+  // 预算 = 上限 − 不含照片的链接 − '&ph=' − token 之间的分隔点
+  const budget = PURE_URL_MAX - baseUrl.length - 4 - (items.length - 1);
+  let total = items.reduce((n, it) => n + it.token.length, 0);
+  while (total > budget) {
+    let pick = -1;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].step >= SHARE_PHOTO_STEPS.length - 1) continue;
+      if (pick < 0 || items[i].token.length > items[pick].token.length) pick = i;
+    }
+    if (pick < 0) break;
+    const next = encodeSharePhoto(items[pick].img, items[pick].step + 1);
+    if (!next) break;
+    total += next.token.length - items[pick].token.length;
+    items[pick].token = next.token;
+    items[pick].step = next.step;
   }
-  return { url, included: list.length, dropped: compact.length - list.length };
+
+  // 兜底：只有降到底仍超预算（或照片无法解码）时，才从最后一张起舍弃
+  let keep = items.length;
+  while (keep > 0) {
+    const len = baseUrl.length + 4 + items.slice(0, keep).reduce((n, it) => n + it.token.length, 0) + (keep - 1);
+    if (len <= PURE_URL_MAX) break;
+    keep--;
+  }
+  const tokens = items.slice(0, keep).map((it) => it.token);
+  const url = keep ? `${baseUrl}&ph=${tokens.join('.')}` : baseUrl;
+  return { url, included: keep, dropped: urls.length - keep };
 }
 
 async function copyToClipboard(inputId) {
@@ -1676,6 +1719,7 @@ function boot() {
       } : null,
     }),
     setScatter: (v) => setScatterState(v),
+    photoInfo: () => (stage ? stage.getPhotoInfo() : []),
     savePNG,
     buildShareUrl,
     buildPureShareUrl,

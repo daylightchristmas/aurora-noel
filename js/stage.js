@@ -25,14 +25,18 @@ const TREE_SPAN_W = 6.1;
 const STAR_Y = 7.58;
 const ORN_COUNT_DESKTOP = 42;
 const ORN_COUNT_MOBILE = 24;
-const PHOTO_SLOTS = [
-  { t: 0.24, a: -0.52 },
-  { t: 0.36, a: 0.42 },
-  { t: 0.50, a: -0.10 },
-  { t: 0.64, a: 0.70 },
-  { t: 0.74, a: -0.72 },
-  { t: 0.45, a: 1.02 },
-];
+// 照片挂饰：按实际张数把挂位均匀铺满整棵树 360°（前后左右都有，不再挤在一面）
+// PHOTO_FRONT_ANGLE 对应初始相机方位（x=sinθ, z=cosθ；θ=0.16），保证正前方也有一张；
+// 高度按错开的节奏分布，避免相邻角度在画面里叠在一起。
+const PHOTO_FRONT_ANGLE = Math.PI / 2 - 0.16;
+const PHOTO_T_PATTERN = [0.64, 0.34, 0.54, 0.25, 0.72, 0.42];
+function photoSlotFor(index, total) {
+  const n = Math.max(1, total || 1);
+  return {
+    a: PHOTO_FRONT_ANGLE + (index * Math.PI * 2) / n,
+    t: PHOTO_T_PATTERN[index % PHOTO_T_PATTERN.length],
+  };
+}
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const damp = (cur, target, lambda, dt) => cur + (target - cur) * (1 - Math.exp(-lambda * dt));
@@ -711,7 +715,7 @@ export class AuroraStage {
   }
 
   _addPhotoSprite(img, index) {
-    const slot = PHOTO_SLOTS[index % PHOTO_SLOTS.length];
+    const slot = photoSlotFor(index, this.photoData.length);
     const rad = radiusAt(slot.t) + 0.36;
     const tex = this._makeOrnamentTexture(img);
     const mat = new THREE.SpriteMaterial({
@@ -727,8 +731,25 @@ export class AuroraStage {
     sprite.scale.set(1.4, 1.4, 1);
     sprite.renderOrder = 0;
     sprite.userData.baseScale = 1.4;
+    sprite.userData.angle = slot.a;
+    sprite.userData.t = slot.t;
+    sprite.userData.facing = 0;
     this.photoSprites.push(sprite);
     this.photoGroup.add(sprite);
+  }
+
+  /** 调试/验收用：返回每张照片挂饰的方位、高度、朝向与当前不透明度 */
+  getPhotoInfo() {
+    return this.photoSprites.map((sp) => ({
+      angle: +(((sp.userData.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)).toFixed(4),
+      t: sp.userData.t,
+      x: +sp.position.x.toFixed(3),
+      y: +sp.position.y.toFixed(3),
+      z: +sp.position.z.toFixed(3),
+      facing: +(sp.userData.facing || 0).toFixed(3),
+      opacity: +sp.material.opacity.toFixed(3),
+      visible: !!sp.visible,
+    }));
   }
 
   _clearPhotoSprites() {
@@ -939,10 +960,21 @@ export class AuroraStage {
     const ornMat = this.ornaments.material;
     ornMat.opacity = 1 - fade;
     this.ornaments.visible = ornMat.opacity > 0.02;
+    // 照片沿树身 360° 分布：朝向镜头的一侧最亮最大；绕到背面后仍有约一半透明度透出（树是半透明粒子，
+    // 背面挂饰像隔着一层玻璃），随相机旋转平滑过渡，避免背面照片“凭空贴到树前”。
+    const camX = this.camera.position.x;
+    const camZ = this.camera.position.z;
+    const camR = Math.hypot(camX, camZ) || 1;
     for (const sp of this.photoSprites) {
-      sp.material.opacity = 1 - clamp(this.scatter * 1.9, 0, 1);
+      const p = sp.position;
+      const pr = Math.hypot(p.x, p.z) || 1;
+      const facing = (p.x * camX + p.z * camZ) / (pr * camR); // 1 正对镜头，-1 正背面
+      const depth = smoothstep(-0.35, 0.25, facing);
+      const scatterFade = 1 - clamp(this.scatter * 1.9, 0, 1);
+      sp.material.opacity = scatterFade * (0.5 + 0.5 * depth);
       sp.visible = sp.material.opacity > 0.02;
-      const s = sp.userData.baseScale * (1 + fade * 0.1);
+      sp.userData.facing = facing;
+      const s = sp.userData.baseScale * (0.9 + 0.1 * depth) * (1 + fade * 0.1);
       sp.scale.set(s, s, 1);
     }
 
