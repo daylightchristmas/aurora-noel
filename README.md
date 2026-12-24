@@ -4,7 +4,7 @@
 张开手掌让星光散成星云，握紧拳头让它重新聚成树；还能写两行祝福、挂上自己的照片、配一首歌，并一键保存成带文字的海报 PNG。
 
 > 独立原创实现（Three.js r160 + MediaPipe HandLandmarker，全部依赖本地托管）。  
-> **已部署到 GitHub Pages（需你确认后由本会话执行，2026-12-24）：线上访问 <https://mingcung.github.io/aurora-noel/> · 仓库 <https://github.com/mingcung/aurora-noel>（公开）。**
+> **已部署到 GitHub Pages（2026-12-24，仓库位于 `daylightchristmas` 组织下）：线上访问 <https://daylightchristmas.github.io/aurora-noel/> · 仓库 <https://github.com/daylightchristmas/aurora-noel>（公开）。**
 
 ![桌面端 · 冰雪极光主题](screenshots/01-desktop-tree.png)
 
@@ -47,7 +47,7 @@
 | 已知问题 | 本文第 8 节 | 包含未实机验证的项目 |
 | 部署说明 | 本文第 9 节 | GitHub Pages（`main` / root）；**已部署**，含执行记录与后续更新方法 |
 | 版权与依赖说明 | `LICENSE`、`THIRD_PARTY_NOTICES.md`、本文第 10–11 节 | Three.js MIT、MediaPipe Apache-2.0；本项目原创部分 MIT |
-| 实际访问链接 | <https://mingcung.github.io/aurora-noel/> | 仓库：<https://github.com/mingcung/aurora-noel>（公开，2026-12-24 部署） |
+| 实际访问链接 | <https://daylightchristmas.github.io/aurora-noel/> | 仓库：<https://github.com/daylightchristmas/aurora-noel>（公开，2026-12-24 部署） |
 
 ---
 
@@ -150,7 +150,7 @@ npx serve -l 8137 .
 
 **隐私与安全措施**：
 
-- 页面运行时不发起任何第三方网络请求：本地运行时请求来源仅为 `127.0.0.1`；线上运行时请求主机仅为部署域名（`mingcung.github.io`）。
+- 页面运行时不发起任何第三方网络请求：本地运行时请求来源仅为 `127.0.0.1`；线上运行时请求主机仅为部署域名（`daylightchristmas.github.io`）。
 - 摄像头画面只在浏览器内存中推理，不录制、不上传、不落盘。
 - 分享链接字段逐项校验（主题/字体白名单、字号 28–96、颜色 `#RRGGBB`、文本限长 22/18 字），所有文本用 `textContent` 写入 DOM；已用 `<img onerror>` / `<script>` 载荷验证不会执行、仅作为普通文字显示。
 - 照片读取后会重新绘制到 canvas 再转 JPEG，不保留原始 EXIF。
@@ -207,7 +207,8 @@ npx serve -l 8137 .
 - 分享 hash 注入测试：`<img onerror>` / `<script>` 作为祝福与称呼传入时 `window.__xss === undefined`，DOM 中仅出现转义后的文本；`size=9999` 被钳制为 `96`；非法 `theme` 时整条 hash 被忽略并回退默认值。
 - 网络来源检查：整页加载期间请求 origin 仅有 `http://127.0.0.1:8137`。
 - 逐张人工检查 25 张截图（桌面主题、面板、照片、导出、分享、手势、移动端、小屏、横屏、失败页）。
-- **线上冒烟（2026-12-24 部署后，真实无头 Chromium 访问 `https://mingcung.github.io/aurora-noel/`）**：首屏 `ready` 约 6.1 s（软件渲染）；`getState()` 返回 `particles=24000, snow=900, theme=aurora`；全部请求主机仅 `mingcung.github.io`，失败请求 0、控制台报错 0；点击「手势」后假摄像头预览与「未检测到手 · 把手放进画面」徽标出现，`hand_landmarker.task`（7.8 MB）与 wasm 经 HTTPS 加载成功；带 `#v=1&…` 的线上分享链接在新标签页完整还原默认祝福并清除 hash。
+- **线上冒烟（2026-12-24 迁移到组织后，真实无头 Chromium 访问 `https://daylightchristmas.github.io/aurora-noel/`）**：首屏 `ready` 约 7.6 s（软件渲染）；`getState()` 返回 `particles=24000, snow=900, theme=aurora`；全部请求主机仅 `daylightchristmas.github.io`，失败请求 0、控制台报错 0；点击「手势」后摄像头画面就绪（640×480）、`vision_bundle.mjs` / `vision_wasm_internal.wasm` / `hand_landmarker.task`（7.8 MB）均经 HTTPS 返回 200，徽标由「正在启动摄像头…」变为「把一只手掌放进画面」（软件渲染下模型初始化约 3 分钟，真实 GPU 设备明显更快）；带 `#v=1&…` 的线上分享链接在新标签页完整还原默认祝福并清除 hash。
+- 同一脚本在迁移前的 `mingcung.github.io/aurora-noel/` 上也通过过一轮（首屏约 6.1 s、手势徽标与分享还原一致），迁移后旧地址已 404。
 
 ### 7.4 待实机验证（未实际测试，不计入通过）
 
@@ -247,9 +248,11 @@ npx serve -l 8137 .
 
 | 项 | 值 |
 | --- | --- |
-| 线上地址 | <https://mingcung.github.io/aurora-noel/> |
-| 仓库 | <https://github.com/mingcung/aurora-noel>（Public） |
-| 账号 | GitHub `mingcung`（经设备码登录授权 GitHub CLI） |
+| 线上地址 | <https://daylightchristmas.github.io/aurora-noel/> |
+| 仓库 | <https://github.com/daylightchristmas/aurora-noel>（Public，位于 GitHub 组织 `daylightchristmas` 下） |
+| 账号 | 个人账号 `mingcung`（经设备码登录授权 GitHub CLI）＋组织 `daylightchristmas`（免费计划，2026-12-24 创建并转入仓库） |
+| 旧地址 | `https://mingcung.github.io/aurora-noel/` 迁移后返回 404（GitHub Pages 不自动跳转）；上线前未对外发过，不影响使用 |
+| 曾申请的免费子域名 | `daylightchristmas.is-a.dev` 的 PR（is-a.dev/register#67409）因审核需数日、赶不上节前，已关闭，改用组织自带域名 |
 | 发布方式 | Deploy from a branch：`main` 分支、`/ (root)` 目录，`.nojekyll` 存在 |
 | 仓库内容 | `index.html`、`css/`、`js/`、`vendor/`、`tests/`、README 引用的 7 张截图、`LICENSE`、`THIRD_PARTY_NOTICES.md`、`.nojekyll`（约 24 MB）；其余 18 张截图仍在本机 `screenshots/` |
 | 部署后的线上验收 | 见 7.3「线上冒烟」：首屏就绪、0 失败请求、0 控制台报错、手势模型经 HTTPS 加载成功、分享链接在线上域名还原并清除 hash |
