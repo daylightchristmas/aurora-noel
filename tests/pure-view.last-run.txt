@@ -4,7 +4,7 @@ PASS  E15 左上角为 Daylight 横版透明底 logo（无白底块、比例约 
 PASS  E15b 可编辑版默认收礼对象为 Daylight（眉题 FOR DAYLIGHT，不再是 FOR MAY）  — {"to":"Daylight","eyebrow":"FOR DAYLIGHT · CHRISTMAS 2026"}
 PASS  E15c 本机缓存里若仍是旧默认 May（祝福未改）会自动迁移为 Daylight  — {"to":"Daylight","eyebrow":"FOR DAYLIGHT · CHRISTMAS 2026","savedTo":"Daylight"}
 PASS  E2 编辑者上传 2 张照片
-PASS  E19 2 张照片均匀分布在树的两面（夹角约 180°、高度错开、都有可见度）  — {"angDiff2":3.142,"info":[{"angle":1.4108,"t":0.64,"x":0.216,"y":4.96,"z":1.339,"facing":0.997,"opacity":0.952,"visible":true},{"angle":4.5524,"t":0.34,"x":-0.335,"y":2.86,"z":-2.073,"facing":-0.997,"opacity":0.476,"visible":true}]}
+PASS  E19 2 张照片均匀分布在树的两面（夹角约 180°、高度错开、都有可见度）  — {"angDiff2":3.142,"info":[{"angle":1.4108,"t":0.64,"x":0.216,"y":4.96,"z":1.339,"facing":0.997,"opacity":0.956,"visible":true},{"angle":4.5524,"t":0.34,"x":-0.335,"y":2.86,"z":-2.073,"facing":-0.997,"opacity":0.478,"visible":true}]}
 PASS  E9 编辑者选择内置旋律「壁炉圆舞」并可试听  — {"bgm":"waltz","playing":true}
 PASS  E16 面板提供 15 种纯享页默认语言且默认选中 English  — {"count":15,"active":"en"}
 PASS  E10 再点内置旋律按钮可暂停试听
@@ -28,7 +28,7 @@ PASS  C43 纯享页左上角显示 Daylight 横版透明 LOGO（859×226 加载�
 PASS  C44 音乐静音与手势按钮移到右上角（两个 44px 圆形图标钮，在祝福上方，不压圣诞树 / 不压聚散与语言按钮）  — {"rT":{"l":1324,"t":16,"r":1422,"b":60,"w":98,"h":44},"rM":{"l":1324,"t":16,"r":1368,"b":60,"w":44,"h":44},"rG":{"l":1378,"t":16,"r":1422,"b":60,"w":44,"h":44},"overlap":{"toolsGreet":false,"brandGreet":false,"musicGesture":false,"toolsScatter":false,"brandTools":false},"greetTop":66,"vw":1440}
 PASS  C5 客户可点击按钮让粒子散开
 PASS  C16 客户首次触碰画面后内置旋律自动响起（右上角音符亮起、静音斜杠淡出）  — {"playing":true,"label":"Pause Music","cls":"pure-tool pure-tool-music playing","slash":"0"}
-PASS  C20 客户触碰后音频总线确有输出（AudioContext 运行中且 RMS>0.005）  — {"state":"running","rms":0.0761,"peak":0.3798}
+PASS  C20 客户触碰后音频总线确有输出（AudioContext 运行中且 RMS>0.005）  — {"state":"running","rms":0.0727,"peak":0.352}
 PASS  C17 点击右上角音符可静音（斜杠出现）且不影响树的散开状态  — {"playing":false,"label":"Play Music","scatterTarget":1,"slash":"1"}
 PASS  C18 再次点击音符可继续播放
 PASS  C22 左下角语言按钮弹出 15 种语言菜单且当前为 English  — {"open":true,"expanded":"true","items":["en","zh","zh-Hant","ja","vi","fil","es","it","fr","de","pt","nl","pl","ru","ar"],"current":"en"}
@@ -39,7 +39,7 @@ PASS  C25 切换 العربية：阿拉伯语按钮文案正常渲染且 html l
 PASS  C26 点击菜单外区域可关闭语言菜单且不改变当前语言  — {"hidden":true,"expanded":"false","lang":"ar"}
 PASS  C27 切回 English 后恢复英文按钮与眉题  — {"lang":"en","scatter":"Gather the Starlight","music":"Pause Music","eyebrow":"FOR ELENA · CHRISTMAS 2026","htmlLang":"en","langBtn":"EN","menuHidden":true,"gesture":"Hand Gesture","gestureTip":"Open palm = scatter · Fist = gather"}
 PASS  C6 空格键可让粒子聚合回树
-PASS  C7 客户可拖拽旋转视角  — theta 0.469 → -0.5363
+PASS  C7 客户可拖拽旋转视角  — theta 0.4745 → -0.5308
 PASS  C8 G/2/H/S/Esc 在纯享模式下全部无效  — {"theme":"rose","panelOpen":false,"hashLen":7966,"modalHidden":true,"gestureOn":false,"bodyClass":"pure"}
 PASS  C9 纯享模式保留 hash（不清理地址栏，可刷新还原）  — hashLen=7966
 PASS  C10 即使强行触发分享/面板也被纯享样式与逻辑拦截  — {"shareModalHidden":true,"panelDisplay":"none"}
@@ -48,12 +48,12 @@ PASS  C12 纯享模式不改写客户本机配置  — null
 PASS  E18 面板选 Español 后纯享链接带 lang=es 且弹层注明默认语言  — 含内置旋律「壁炉圆舞」 · 纯享页默认语言 Español · 含 2 张照片挂饰（已按 8,000 字符预算压缩进链接） · 超短链接 7,943 字符
 PASS  C28 客户打开 lang=es 纯享链接：默认即西班牙语（散开 / 音乐 / 眉题）  — {"lang":"es","scatter":"Dispersar las luces","music":"Activar música","eyebrow":"PARA ELENA · NAVIDAD 2026","htmlLang":"es","btn":"ES"}
 PASS  C29 客户在 lang=es 链接里仍可切回 English，且首次触碰语言按钮同样触发音乐  — {"lang":"en","scatter":"Scatter the Lights","music":"Pause Music","playing":true,"btn":"EN","errs":[]}
-PASS  E20 6 张照片在编辑页沿树 360° 均匀分布（相邻夹角约 60°、正面与背面都有、高度全部错开、无遮挡消失）  — {"gapsDeg":[60,60,60,60,60,60],"front6":2,"back6":2,"distinctT6":6,"minOpacity":0.5,"facings":[0.085,-0.82,-0.905,-0.085,0.82,0.905]}
+PASS  E20 6 张照片在编辑页沿树 360° 均匀分布（相邻夹角约 60°、正面与背面都有、高度全部错开、无遮挡消失）  — {"gapsDeg":[60,60,60,60,60,60],"front6":2,"back6":2,"distinctT6":6,"minOpacity":0.5,"facings":[0.108,-0.807,-0.915,-0.108,0.807,0.915]}
 PASS  E20b 6 张高细节照片全部写入纯享链接，整条链接压到 8,000 字符以内（原 4.5 万）  — {"len":7965,"tokens":[1303,1282,1230,1352,1326,1314],"meta":"含内置旋律「壁炉圆舞」 · 纯享页默认语言 Español · 含 6 张照片挂饰（已按 8,000 字符预算压缩进链接） · 超短链接 7,965 字符"}
 PASS  C30 客户打开 6 张照片的纯享链接：6 张全部还原挂上树（state.photos=6、sprites=6）  — {"pure":true,"photos":6,"sprites":6,"hashLen":7943,"urlHashLen":7942}
-PASS  C31 纯享页 6 张照片前后均匀分布：朝向镜头至少 2 张、背面至少 2 张，全部可见（背面半透明透出）  — {"front":3,"back":3,"info":[{"angle":1.4108,"t":0.64,"x":0.216,"y":4.96,"z":1.339,"facing":0.998,"opacity":0.949,"visible":true},{"angle":2.458,"t":0.34,"x":-1.628,"y":2.86,"z":1.326,"facing":0.441,"opacity":0.949,"visible":true},{"angle":3.5052,"t":0.54,"x":-1.503,"y":4.26,"z":-0.572,"facing":-0.557,"opacity":0.474,"visible":true},{"angle":4.5524,"t":0.25,"x":-0.369,"y":2.23,"z":-2.287,"facing":-0.998,"opacity":0.474,"visible":true},{"angle":5.5996,"t":0.72,"x":0.892,"y":5.52,"z":-0.727,"facing":-0.441,"opacity":0.474,"visible":true},{"angle":0.3636,"t":0.42,"x":1.78,"y":3.42,"z":0.677,"facing":0.557,"opacity":0.949,"visible":true}]}
-PASS  C32 拖拽旋转半圈后，原本在背面的照片转到正面（前后分布随视角真实切换）  — {"flipped":4,"before":[0.998,0.441,-0.557,-0.998,-0.441,0.557],"after":[-0.777,0.156,0.933,0.777,-0.156,-0.933],"errs":[]}
-PASS  C33 纯享页能取到照片挂饰的屏幕命中点（用于点击预览）  — {"pts":6,"hitPt":{"sprite":2,"index":2,"x":737.3,"y":558.7,"r":62.2}}
+PASS  C31 纯享页 6 张照片前后均匀分布：朝向镜头至少 2 张、背面至少 2 张，全部可见（背面半透明透出）  — {"front":3,"back":3,"info":[{"angle":1.4108,"t":0.64,"x":0.216,"y":4.96,"z":1.339,"facing":0.998,"opacity":0.949,"visible":true},{"angle":2.458,"t":0.34,"x":-1.628,"y":2.86,"z":1.326,"facing":0.44,"opacity":0.949,"visible":true},{"angle":3.5052,"t":0.54,"x":-1.503,"y":4.26,"z":-0.572,"facing":-0.557,"opacity":0.474,"visible":true},{"angle":4.5524,"t":0.25,"x":-0.369,"y":2.23,"z":-2.287,"facing":-0.998,"opacity":0.474,"visible":true},{"angle":5.5996,"t":0.72,"x":0.892,"y":5.52,"z":-0.727,"facing":-0.44,"opacity":0.474,"visible":true},{"angle":0.3636,"t":0.42,"x":1.78,"y":3.42,"z":0.677,"facing":0.557,"opacity":0.949,"visible":true}]}
+PASS  C32 拖拽旋转半圈后，原本在背面的照片转到正面（前后分布随视角真实切换）  — {"flipped":4,"before":[0.998,0.44,-0.557,-0.998,-0.44,0.557],"after":[-0.778,0.155,0.933,0.778,-0.155,-0.933],"errs":[]}
+PASS  C33 纯享页能取到照片挂饰的屏幕命中点（用于点击预览）  — {"pts":6,"hitPt":{"sprite":2,"index":2,"x":737.8,"y":558.7,"r":62.2}}
 PASS  C34 点击空白处不会误开照片预览  — {"open":false,"hidden":true}
 PASS  C35 轻点树上照片挂饰打开放大预览（显示链接内原图 data:image/jpeg、含英文提示与关闭 aria，图片在视口内）  — {"open":true,"state":true,"src":"data:image/jpeg;base64,","nw":32,"nh":32,"alt":"Photo gift","hint":"Tap anywhere to close","closeLabel":"Close photo preview","rect":[440,440],"inView":true,"scatterTarget":0}
 PASS  C36 预览打开时空格不误触粒子聚散  — {"stBeforeSpace":0,"stAfterSpace":{"target":0,"open":true}}
@@ -61,7 +61,7 @@ PASS  C37 点击预览任意位置可关闭并清理图片地址  — {"open":fa
 PASS  C38 切换到日本語后，照片预览提示与手势按钮同步为日语（当前手势未开启，手势按钮显示「ハンドジェスチャー」）  — {"hint":"どこでもタップして閉じる","alt":"フォトギフト","gesture":"ハンドジェスチャー"}
 PASS  C39 纯享页有专属手势按钮（默认英文 Hand Gesture，手势卡片未开启时隐藏）  — {"shown":true,"label":"Hand Gesture","pressed":"false","cardHidden":true,"tip":"Open palm = scatter · Fist = gather"}
 PASS  C40 点击纯享手势按钮即开启摄像头手势（状态开启、按钮变 Stop Gesture、手势卡片显示）  — {"on":true,"pressed":"true","label":"Stop Gesture","cardHidden":false,"badge":"Starting camera…"}
-PASS  C41 手势识别在纯享页真实启动并给出本地化状态提示（假摄像头无手 → 提示把手放进画面）  — {"badge":"No hand detected · Put your hand in frame","on":true,"toast":"Hand gesture control is on"}
+PASS  C41 手势识别在纯享页真实启动并给出本地化状态提示（假摄像头无手 → 提示把手放进画面）  — {"badge":"No hand detected · Put your hand in frame","on":true,"toast":"Hand gesture control is on","ready":true}
 PASS  C42 再次点击可关闭手势（摄像头释放、卡片隐藏、按钮恢复 Hand Gesture）  — {"on":false,"label":"Hand Gesture","cardHidden":true,"pressed":"false"}
 PASS  C13 移动端纯享：无顶栏、无溢出、按钮可见、文字还原  — {"pure":true,"sw":390,"iw":390,"topbar":"none","scatter":"flex","greet":"圣诞快乐，阿聪"}
 PASS  C19 移动端纯享：LOGO 在左上角、音乐 / 手势圆钮在右上角（都在祝福上方，不挡树，不互相重叠也不压散开 / 语言按钮）  — {"bgm":"waltz","musicShown":true,"gestureShown":true,"gestureLabel":"Hand Gesture","brandOk":true,"hits":{"brandTools":false,"toolsGreet":false,"brandGreet":false,"musicGesture":false,"musicScatter":false,"gestureScatter":false,"musicLang":false,"gestureLang":false,"langScatter":false},"iw":390,"ih":844,"greetTop":58}

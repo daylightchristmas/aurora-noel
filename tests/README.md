@@ -38,7 +38,9 @@ BASE_URL="https://daylightchristmas.github.io/aurora-noel/" OUT_DIR="../screensh
 CHROME_PATH="/path/to/chrome" BASE_URL="http://127.0.0.1:8137/index.html" node e2e.js
 ```
 
-`e2e.js` 运行约 3–6 分钟、`pure-view.test.js` 约 2–3 分钟（无头软件渲染较慢）。测试会写入 `screenshots/` 截图，并更新 `tests/e2e-last-run.json`；`pure-view.test.js` 可把输出重定向到 `tests/pure-view.last-run.txt` 留档。两套脚本均会创建 Web Audio 播放内置旋律（无头环境静音，只校验状态，不校验实际出声）。
+`e2e.js` 运行约 3–6 分钟、`pure-view.test.js` 本地约 5–8 分钟，线上（`BASE_URL=https://daylightchristmas.github.io/aurora-noel/index.html`）因线上软件渲染首次初始化 MediaPipe 手势模型约需 3 分钟，全程约 10–13 分钟。测试会写入 `screenshots/` 截图，并更新 `tests/e2e-last-run.json`；`pure-view.test.js` 可把输出重定向到 `tests/pure-view.last-run.txt` 留档。两套脚本均会创建 Web Audio 播放内置旋律（无头环境静音，只校验状态，不校验实际出声）。
+
+> 手势两项（C40 / C41）的环境说明：无头浏览器用假摄像头，偶发瞬时 `NotAllowedError`，C40 点击后若未见手势开启会再点一次（只重试、不放宽断言）；C41 等待「Starting camera…」变为识别提示时用 300ms 固定间隔轮询、最长 300 秒（不依赖 rAF，避免软件渲染下轮询被拖慢），线上首次约 3 分钟才会出现「No hand detected · Put your hand in frame」。
 
 ## 覆盖范围
 
