@@ -69,6 +69,12 @@ async function measureAudio(page, ms = 1500) {
   check('E1 普通版默认不是纯享模式', st0.pure === false && st0.mode === 'edit', JSON.stringify({ pure: st0.pure, mode: st0.mode }));
   const vol0 = await page.evaluate(() => ({ slider: document.getElementById('rangeVolume').value, saved: localStorage.getItem('aurora.volume') }));
   check('E14 首次打开默认音量不是 0（避免内置旋律 / 背景音乐全局静音）', Number(vol0.slider) > 0 && vol0.saved === null, JSON.stringify(vol0));
+  const brand0 = await page.evaluate(() => {
+    const el = document.querySelector('.brand-text strong');
+    const img = document.querySelector('.brand-mark img');
+    return { text: el ? el.textContent.trim() : '', logo: !!(img && img.complete && img.naturalWidth > 0), title: document.title, fallback: document.querySelector('.brand-mark').classList.contains('logo-fallback') };
+  });
+  check('E15 品牌换成 Daylight Furniture 且 logo 图片正常加载', brand0.text === 'Daylight Furniture' && brand0.logo && !brand0.fallback && /Daylight Furniture/.test(brand0.title), JSON.stringify(brand0));
 
   // 上照片
   await page.setInputFiles('#inputPhoto', [path.join(FIX, 'photo1.jpg'), path.join(FIX, 'photo2.jpg')]);
@@ -88,6 +94,8 @@ async function measureAudio(page, ms = 1500) {
   await page.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
   const eBgm = await page.evaluate(() => ({ bgm: window.__AURORA__.getState().bgm, playing: window.__AURORA__.getState().bgmPlaying }));
   check('E9 编辑者选择内置旋律「壁炉圆舞」并可试听', eBgm.bgm === 'waltz' && eBgm.playing === true, JSON.stringify(eBgm));
+  const langChips0 = await page.evaluate(() => ({ count: document.querySelectorAll('#langChips .bgm-chip').length, active: (document.querySelector('#langChips .bgm-chip.active') || {}).dataset ? document.querySelector('#langChips .bgm-chip.active').dataset.lang : null }));
+  check('E16 面板提供 6 种纯享页默认语言且默认选中 English', langChips0.count === 6 && langChips0.active === 'en', JSON.stringify(langChips0));
   await page.click('#btnBgmPlay');
   await page.waitForTimeout(350);
   check('E10 再点内置旋律按钮可暂停试听', (await page.evaluate(() => window.__AURORA__.getState().bgmPlaying)) === false);
@@ -112,6 +120,7 @@ async function measureAudio(page, ms = 1500) {
   check('E11 纯享链接携带内置旋律 id（bgm=waltz）', /(^|&)bgm=waltz(&|$)/.test(hash), hash.slice(0, 120));
   check('E12 弹层注明纯享版含内置旋律「壁炉圆舞」', pureMeta.includes('壁炉圆舞'), pureMeta);
   check('E13 编辑版链接同样携带 bgm=waltz，但不带 mode/ph', editUrl.includes('bgm=waltz') && !editUrl.includes('mode=') && !editUrl.includes('ph='), '');
+  check('E17 默认 English 时链接不写 lang 参数（旧链接同样默认英语）', !/[#&]lang=/.test(hash), '');
 
   // ---------- 客户：打开纯享链接 ----------
   const cctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -134,10 +143,19 @@ async function measureAudio(page, ms = 1500) {
   await cp.waitForFunction(() => window.__AURORA__.getState().photos === 2, null, { timeout: 20000 }).catch(() => {});
   check('C2 纯享链接里的 2 张照片已挂上树', (await cp.evaluate(() => window.__AURORA__.getState().photos)) === 2);
   const cPureMusic0 = await cp.evaluate(() => { const b = document.getElementById('pureMusic'); return { bgm: window.__AURORA__.getState().bgm, playing: window.__AURORA__.getState().bgmPlaying, hidden: b.hidden, label: document.getElementById('pureMusicLabel').textContent, shown: b.checkVisibility ? b.checkVisibility({ checkVisibilityCSS: true }) : b.getClientRects().length > 0 }; });
-  check('C15 纯享模式还原内置旋律且未触碰前不自动出声（避免被浏览器拦截）', cPureMusic0.bgm === 'waltz' && cPureMusic0.playing === false && cPureMusic0.hidden === false && cPureMusic0.shown === true && cPureMusic0.label === '开启音乐', JSON.stringify(cPureMusic0));
+  check('C15 纯享模式还原内置旋律且未触碰前不自动出声（避免被浏览器拦截）', cPureMusic0.bgm === 'waltz' && cPureMusic0.playing === false && cPureMusic0.hidden === false && cPureMusic0.shown === true && cPureMusic0.label === 'Play Music', JSON.stringify(cPureMusic0));
 
   await cp.waitForTimeout(2200);
   await cp.screenshot({ path: path.join(OUT, '27-pure-customer-desktop.png') });
+  const cDefaultUi = await cp.evaluate(() => ({
+    label: document.getElementById('scatterLabel').textContent,
+    music: document.getElementById('pureMusicLabel').textContent,
+    lang: window.__AURORA__.getState().lang,
+    htmlLang: document.documentElement.lang,
+    langBtn: document.getElementById('pureLangLabel').textContent,
+    langShown: (() => { const w = document.getElementById('pureLangWrap'); return !!w && !w.hidden && (w.checkVisibility ? w.checkVisibility({ checkVisibilityCSS: true }) : w.getClientRects().length > 0); })(),
+  }));
+  check('C21 纯享页默认英语：散开按钮 / 音乐按钮为英文，左下角显示语言按钮', cDefaultUi.label === 'Scatter the Lights' && cDefaultUi.music === 'Play Music' && cDefaultUi.lang === 'en' && cDefaultUi.langBtn === 'EN' && cDefaultUi.langShown, JSON.stringify(cDefaultUi));
 
   // UI 隐藏检查
   const vis = await cp.evaluate(() => {
@@ -155,17 +173,59 @@ async function measureAudio(page, ms = 1500) {
   check('C5 客户可点击按钮让粒子散开', true);
   await cp.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
   const cBgmOn = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, cls: document.getElementById('pureMusic').className }));
-  check('C16 客户首次触碰画面后内置旋律自动响起', cBgmOn.playing === true && cBgmOn.label === '暂停音乐' && /playing/.test(cBgmOn.cls), JSON.stringify(cBgmOn));
+  check('C16 客户首次触碰画面后内置旋律自动响起', cBgmOn.playing === true && cBgmOn.label === 'Pause Music' && /playing/.test(cBgmOn.cls), JSON.stringify(cBgmOn));
   const cAudio = await measureAudio(cp, 1600);
   check('C20 客户触碰后音频总线确有输出（AudioContext 运行中且 RMS>0.005）', cAudio.state === 'running' && cAudio.rms > 0.005, JSON.stringify(cAudio));
   await cp.click('#pureMusic');
   await cp.waitForTimeout(500);
   const cBgmOff = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, scatterTarget: window.__AURORA__.getState().scatterTarget }));
-  check('C17 点击右下角音符可暂停音乐且不影响树的散开状态', cBgmOff.playing === false && cBgmOff.label === '开启音乐' && cBgmOff.scatterTarget === 1, JSON.stringify(cBgmOff));
+  check('C17 点击右下角音符可暂停音乐且不影响树的散开状态', cBgmOff.playing === false && cBgmOff.label === 'Play Music' && cBgmOff.scatterTarget === 1, JSON.stringify(cBgmOff));
   await cp.click('#pureMusic');
   await cp.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
   check('C18 再次点击音符可继续播放', (await cp.evaluate(() => window.__AURORA__.getState().bgmPlaying)) === true);
   await cp.screenshot({ path: path.join(OUT, '30-pure-customer-music.png') });
+
+  // 语言切换：默认英语 → 中文 / Español / العربية → 回 English
+  await cp.click('#pureLang');
+  await cp.waitForTimeout(520);
+  const menuState = await cp.evaluate(() => ({
+    open: !document.getElementById('pureLangMenu').hidden,
+    expanded: document.getElementById('pureLang').getAttribute('aria-expanded'),
+    items: Array.from(document.querySelectorAll('.pure-lang-item')).map((b) => b.dataset.lang),
+    current: (document.querySelector('.pure-lang-item[aria-current="true"]') || { dataset: {} }).dataset.lang || null,
+  }));
+  await cp.screenshot({ path: path.join(OUT, '31-pure-lang-menu.png') });
+  check('C22 左下角语言按钮弹出 6 种语言菜单且当前为 English', menuState.open && menuState.expanded === 'true' && menuState.items.join(',') === 'en,zh,es,it,fr,ar' && menuState.current === 'en', JSON.stringify(menuState));
+
+  const pickLang = async (id) => {
+    if (await cp.evaluate(() => document.getElementById('pureLangMenu').hidden)) { await cp.click('#pureLang'); await cp.waitForTimeout(200); }
+    await cp.click(`.pure-lang-item[data-lang="${id}"]`);
+    await cp.waitForTimeout(420);
+    return cp.evaluate(() => ({
+      lang: window.__AURORA__.getState().lang,
+      scatter: document.getElementById('scatterLabel').textContent,
+      music: document.getElementById('pureMusicLabel').textContent,
+      eyebrow: document.getElementById('eyebrowText').textContent,
+      htmlLang: document.documentElement.lang,
+      langBtn: document.getElementById('pureLangLabel').textContent,
+      menuHidden: document.getElementById('pureLangMenu').hidden,
+    }));
+  };
+  const zhUi = await pickLang('zh');
+  check('C23 切换简体中文：按钮 / 眉题 / 语言标识全变中文', zhUi.lang === 'zh' && zhUi.scatter === '让星光聚成树' && zhUi.music === '暂停音乐' && zhUi.eyebrow === '致 Elena · 圣诞 2026' && zhUi.htmlLang === 'zh-CN' && zhUi.langBtn === '中文' && zhUi.menuHidden, JSON.stringify(zhUi));
+  const esUi = await pickLang('es');
+  check('C24 切换 Español：按钮与眉题变西班牙语', esUi.lang === 'es' && esUi.scatter === 'Reunir las estrellas' && esUi.music === 'Pausar música' && esUi.eyebrow === 'PARA ELENA · NAVIDAD 2026' && esUi.langBtn === 'ES', JSON.stringify(esUi));
+  const arUi = await pickLang('ar');
+  check('C25 切换 العربية：阿拉伯语按钮文案正常渲染且 html lang=ar', arUi.lang === 'ar' && arUi.scatter === 'اجمع النجوم' && arUi.music === 'إيقاف الموسيقى' && arUi.htmlLang === 'ar', JSON.stringify(arUi));
+  // 点菜单外关闭
+  await cp.click('#pureLang');
+  await cp.waitForTimeout(220);
+  await cp.mouse.click(620, 280);
+  await cp.waitForTimeout(320);
+  const closedMenu = await cp.evaluate(() => ({ hidden: document.getElementById('pureLangMenu').hidden, expanded: document.getElementById('pureLang').getAttribute('aria-expanded'), lang: window.__AURORA__.getState().lang }));
+  check('C26 点击菜单外区域可关闭语言菜单且不改变当前语言', closedMenu.hidden === true && closedMenu.expanded === 'false' && closedMenu.lang === 'ar', JSON.stringify(closedMenu));
+  const enUi = await pickLang('en');
+  check('C27 切回 English 后恢复英文按钮与眉题', enUi.lang === 'en' && enUi.scatter === 'Gather the Starlight' && enUi.music === 'Pause Music' && enUi.eyebrow === 'FOR ELENA · CHRISTMAS 2026' && enUi.langBtn === 'EN', JSON.stringify(enUi));
   // 焦点若还在音符按钮上，空格会按原生语义激活该按钮；先移开焦点再测空格聚散
   await cp.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
   await cp.keyboard.press('Space');
@@ -209,6 +269,56 @@ async function measureAudio(page, ms = 1500) {
   check('C12 纯享模式不改写客户本机配置', polluted === null, String(polluted).slice(0, 40));
 
   await cctx.close();
+
+  // ---------- 业务把纯享页默认语言改成 Español 后的链接 ----------
+  await page.click('#shareClose');
+  await page.waitForFunction(() => document.getElementById('shareModal').hidden);
+  await page.click('#btnSettings');
+  await page.waitForSelector('#panel.open');
+  await page.click('#langChips .bgm-chip[data-lang="es"]');
+  await page.waitForFunction(() => window.__AURORA__.getState().lang === 'es', null, { timeout: 6000 });
+  await page.click('#btnPanelClose');
+  await page.waitForFunction(() => !document.getElementById('panel').classList.contains('open'));
+  await page.click('#btnShare');
+  await page.waitForFunction(() => !document.getElementById('shareModal').hidden);
+  const esUrl = await page.inputValue('#pureUrl');
+  const esMeta = await page.locator('#pureMeta').innerText();
+  const esHash = esUrl.slice(esUrl.indexOf('#') + 1);
+  check('E18 面板选 Español 后纯享链接带 lang=es 且弹层注明默认语言', /[#&]lang=es(&|$)/.test(esHash) && esMeta.includes('Español'), esMeta);
+  await page.click('#shareClose');
+
+  const esCtx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const esp = await esCtx2.newPage();
+  const esErrs = [];
+  esp.on('pageerror', (e) => esErrs.push(String(e)));
+  esp.on('console', (m) => { if (m.type() === 'error') esErrs.push('[console] ' + m.text()); });
+  await esp.goto(esUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await esp.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 90000 });
+  await esp.waitForTimeout(2400);
+  const esDefault = await esp.evaluate(() => ({
+    lang: window.__AURORA__.getState().lang,
+    scatter: document.getElementById('scatterLabel').textContent,
+    music: document.getElementById('pureMusicLabel').textContent,
+    eyebrow: document.getElementById('eyebrowText').textContent,
+    htmlLang: document.documentElement.lang,
+    btn: document.getElementById('pureLangLabel').textContent,
+  }));
+  await esp.screenshot({ path: path.join(OUT, '32-pure-customer-spanish.png') });
+  check('C28 客户打开 lang=es 纯享链接：默认即西班牙语（散开 / 音乐 / 眉题）', esDefault.lang === 'es' && esDefault.scatter === 'Dispersar las luces' && esDefault.music === 'Activar música' && esDefault.eyebrow === 'PARA ELENA · NAVIDAD 2026' && esDefault.htmlLang === 'es' && esDefault.btn === 'ES', JSON.stringify(esDefault));
+  await esp.click('#pureLang');
+  await esp.waitForTimeout(220);
+  await esp.click('.pure-lang-item[data-lang="en"]');
+  await esp.waitForTimeout(420);
+  const esToEn = await esp.evaluate(() => ({
+    lang: window.__AURORA__.getState().lang,
+    scatter: document.getElementById('scatterLabel').textContent,
+    music: document.getElementById('pureMusicLabel').textContent,
+    playing: window.__AURORA__.getState().bgmPlaying,
+    btn: document.getElementById('pureLangLabel').textContent,
+  }));
+  // 第一次点语言按钮也算首次触碰 → 内置旋律自动响起，所以按钮显示暂停态的英文 Pause Music
+  check('C29 客户在 lang=es 链接里仍可切回 English，且首次触碰语言按钮同样触发音乐', esToEn.lang === 'en' && esToEn.scatter === 'Scatter the Lights' && esToEn.music === 'Pause Music' && esToEn.playing === true && esToEn.btn === 'EN' && esErrs.length === 0, JSON.stringify({ ...esToEn, errs: esErrs }));
+  await esCtx2.close();
 
   // ---------- 移动端纯享 ----------
   const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });

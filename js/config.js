@@ -273,6 +273,49 @@ export const BGM_TRACKS = {
 };
 export const BGM_ORDER = ['snowfall', 'waltz', 'sleigh'];
 
+// ------------------------------------------------------------ 纯享页界面多语言
+// 纯享链接默认英语（lang 省略即 en）；业务可在面板选默认语言，客户打开后也能在左下角切换。
+// 只翻译界面按钮与眉题（FOR … · CHRISTMAS 2026）；两行祝福由业务自己填写，不做机器翻译。
+export const PURE_LANGS = {
+  en: {
+    id: 'en', name: 'English', short: 'EN', htmlLang: 'en',
+    eyebrow: (to) => (to ? `FOR ${to.toUpperCase()} · CHRISTMAS 2026` : 'MERRY CHRISTMAS · 2026'),
+    scatter: 'Scatter the Lights', gather: 'Gather the Starlight',
+    musicOn: 'Play Music', musicOff: 'Pause Music', lang: 'Language',
+  },
+  zh: {
+    id: 'zh', name: '简体中文', short: '中文', htmlLang: 'zh-CN',
+    eyebrow: (to) => (to ? `致 ${to} · 圣诞 2026` : '圣诞快乐 · 2026'),
+    scatter: '让粒子散开', gather: '让星光聚成树',
+    musicOn: '开启音乐', musicOff: '暂停音乐', lang: '语言',
+  },
+  es: {
+    id: 'es', name: 'Español', short: 'ES', htmlLang: 'es',
+    eyebrow: (to) => (to ? `PARA ${to.toUpperCase()} · NAVIDAD 2026` : 'FELIZ NAVIDAD · 2026'),
+    scatter: 'Dispersar las luces', gather: 'Reunir las estrellas',
+    musicOn: 'Activar música', musicOff: 'Pausar música', lang: 'Idioma',
+  },
+  it: {
+    id: 'it', name: 'Italiano', short: 'IT', htmlLang: 'it',
+    eyebrow: (to) => (to ? `PER ${to.toUpperCase()} · NATALE 2026` : 'BUON NATALE · 2026'),
+    scatter: 'Disperdi le luci', gather: 'Raccogli le stelle',
+    musicOn: 'Attiva musica', musicOff: 'Metti in pausa', lang: 'Lingua',
+  },
+  fr: {
+    id: 'fr', name: 'Français', short: 'FR', htmlLang: 'fr',
+    eyebrow: (to) => (to ? `POUR ${to.toUpperCase()} · NOËL 2026` : 'JOYEUX NOËL · 2026'),
+    scatter: 'Disperser les lumières', gather: 'Rassembler les étoiles',
+    musicOn: 'Activer la musique', musicOff: 'Pause musique', lang: 'Langue',
+  },
+  ar: {
+    id: 'ar', name: 'العربية', short: 'AR', htmlLang: 'ar',
+    eyebrow: (to) => (to ? `إلى ${to} · عيد الميلاد 2026` : 'عيد ميلاد سعيد · 2026'),
+    scatter: 'بعثر الأضواء', gather: 'اجمع النجوم',
+    musicOn: 'تشغيل الموسيقى', musicOff: 'إيقاف الموسيقى', lang: 'اللغة',
+  },
+};
+export const PURE_LANG_ORDER = ['en', 'zh', 'es', 'it', 'fr', 'ar'];
+
 export const DEFAULT_CONFIG = {
   theme: 'aurora',
   line1: '愿你的每一个冬夜',
@@ -282,6 +325,7 @@ export const DEFAULT_CONFIG = {
   fontSize: 50,
   color: '#eef8ff',
   bgm: 'snowfall', // 内置旋律 id；'' 表示不带音乐
+  lang: 'en', // 纯享页默认界面语言（en / zh / es / it / fr / ar），默认英语
 };
 
 export function clamp(n, min, max) {
@@ -309,6 +353,7 @@ export function sanitizeConfig(raw, base = DEFAULT_CONFIG) {
   const color = normalizeHex(raw.color);
   if (color) out.color = color;
   if (typeof raw.bgm === 'string') out.bgm = BGM_TRACKS[raw.bgm] ? raw.bgm : '';
+  if (typeof raw.lang === 'string' && PURE_LANGS[raw.lang]) out.lang = raw.lang;
   return out;
 }
 
@@ -349,6 +394,8 @@ export function encodeShareConfig(config, opts = {}) {
   p.set('color', config.color.replace('#', ''));
   // 内置旋律只写 id，客户打开即可播放；'' 或不认识的值不写
   if (BGM_TRACKS[config.bgm]) p.set('bgm', config.bgm);
+  // 纯享页默认语言：默认英语不写参数（旧链接也按英语）；非英语才带 lang
+  if (config.lang && config.lang !== 'en' && PURE_LANGS[config.lang]) p.set('lang', config.lang);
   if (opts.mode === 'view') {
     p.set('mode', 'view');
     const tokens = (Array.isArray(opts.photos) ? opts.photos : [])
@@ -377,6 +424,7 @@ export function decodeSharePayload(hash) {
       color: p.get('color') ?? DEFAULT_CONFIG.color,
       // 旧链接没有 bgm 参数时按「无音乐」处理，避免给历史链接凭空加声音
       bgm: p.get('bgm') ?? '',
+      lang: p.get('lang') ?? 'en',
     };
     if (!FONTS[raw.font]) raw.font = DEFAULT_CONFIG.font;
     const config = sanitizeConfig(raw, { ...DEFAULT_CONFIG, line1: '', line2: '', to: '' });

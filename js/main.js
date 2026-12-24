@@ -1,9 +1,9 @@
-// 极光圣诞树 · Aurora Noel — 应用入口
+// Daylight Furniture · 极光圣诞树（Aurora Noel）— 应用入口
 // 负责：配置 / 界面状态 / 分享链接 / PNG 导出 / 本机照片与音乐存储 / 手势控制衔接
 
 import {
   THEMES, THEME_ORDER, FONTS, FONT_ORDER, COLOR_PRESETS, DEFAULT_CONFIG,
-  BGM_TRACKS, BGM_ORDER,
+  BGM_TRACKS, BGM_ORDER, PURE_LANGS, PURE_LANG_ORDER,
   MAX_PHOTOS, MAX_LEN,
   sanitizeConfig, encodeShareConfig, decodeSharePayload, hexToRgba, normalizeHex, clamp,
 } from './config.js';
@@ -33,6 +33,7 @@ let pureIncludedCount = 0;
 // 纯享模式（mode=view）：客户只看到 3D 场景、祝福与照片挂饰，只能与树互动，没有任何编辑入口
 let pureMode = false;
 let purePhotos = [];
+let pureLang = 'en'; // 纯享页界面语言：默认英语，客户可在左下角切换（en / zh / es / it / fr / ar）
 const PURE_URL_MAX = 46000; // 控制在 4.6 万字符内，避免聊天软件截断超长链接
 
 // ------------------------------------------------------------------ 基础工具
@@ -91,6 +92,12 @@ function loadConfig() {
       // 纯享链接：保留 hash（刷新后仍是个性化页面），并尽早给页面打上纯享标记
       pureMode = true;
       purePhotos = payload.photos;
+      pureLang = PURE_LANGS[cfg.lang] ? cfg.lang : 'en';
+      // 客户本次会话里手动切换过的语言优先（仅 sessionStorage，不清也不碰 localStorage）
+      try {
+        const savedLang = sessionStorage.getItem('aurora.lang');
+        if (PURE_LANGS[savedLang]) pureLang = savedLang;
+      } catch (err) { /* 隐私模式可能禁用 sessionStorage */ }
       document.documentElement.classList.add('pure');
       if (document.body) document.body.classList.add('pure');
     } else {
@@ -126,9 +133,8 @@ function getBaseFontPx() {
 function applyTypography() {
   const font = FONTS[config.font] || FONTS.serif;
 
-  // 收礼对象 → 眉题
-  const to = (config.to || '').trim();
-  $('eyebrowText').textContent = to ? `FOR ${to.toUpperCase()} · CHRISTMAS 2026` : 'MERRY CHRISTMAS · 2026';
+  // 收礼对象 → 眉题（编辑页固定英文版式；纯享页跟随当前界面语言）
+  $('eyebrowText').textContent = formatEyebrow();
 
   const lineEls = [$('line1'), $('line2')];
   const texts = [config.line1, config.line2];
@@ -231,8 +237,17 @@ function updateScatterUI() {
   const btn = $('btnScatter');
   const scattered = scatterState === 1;
   btn.setAttribute('aria-pressed', scattered ? 'true' : 'false');
-  $('scatterLabel').textContent = scattered ? '让星光聚成树' : '让粒子散开';
+  // 纯享页跟随所选语言（默认英语）；编辑页固定中文
+  const dict = pureMode ? pureDict() : null;
+  const scatterText = scattered
+    ? (dict ? dict.gather : '让星光聚成树')
+    : (dict ? dict.scatter : '让粒子散开');
+  $('scatterLabel').textContent = scatterText;
   $('scatterIcon').textContent = scattered ? '✧' : '✦';
+  if (dict) {
+    btn.title = scatterText;
+    btn.setAttribute('aria-label', scatterText);
+  }
 }
 
 function setScatterState(value) {
@@ -299,6 +314,9 @@ async function openShare() {
   const pureMeta = [];
   const bgmTrack = BGM_TRACKS[config.bgm];
   pureMeta.push(bgmTrack ? `含内置旋律「${bgmTrack.name}」` : '不含背景音乐');
+  if (config.lang && config.lang !== 'en' && PURE_LANGS[config.lang]) {
+    pureMeta.push(`纯享页默认语言 ${PURE_LANGS[config.lang].name}`);
+  }
   pureMeta.push(pure.included ? `含 ${pure.included} 张照片挂饰（已压缩进链接）` : '未含照片挂饰');
   pureMeta.push(`链接 ${pure.url.length.toLocaleString('en-US')} 字符`);
   if (pure.dropped) pureMeta.push(`有 ${pure.dropped} 张照片因链接过长未写入，建议减少照片后重新生成`);
@@ -314,6 +332,8 @@ async function openShare() {
   chips.push(`字号 · ${config.fontSize} px`);
   chips.push(`颜色 · ${config.color.toUpperCase()}`);
   chips.push(bgmTrack ? `背景音乐 · 内置「${bgmTrack.name}」` : '背景音乐 · 无');
+  const langObj = PURE_LANGS[config.lang] || PURE_LANGS.en;
+  chips.push(`纯享页语言 · ${langObj.name}${!config.lang || config.lang === 'en' ? '（默认）' : ''}`);
 
   const wrap = $('shareChips');
   wrap.innerHTML = '';
@@ -544,7 +564,7 @@ async function savePNG() {
       ctx.textAlign = 'right';
       ctx.textBaseline = 'bottom';
       if ('letterSpacing' in ctx) ctx.letterSpacing = `${1.4 * scale}px`;
-      ctx.fillText('AURORA NOEL · 极光圣诞树', W - 20 * scale, H - 14 * scale);
+      ctx.fillText('DAYLIGHT FURNITURE · 极光圣诞树', W - 20 * scale, H - 14 * scale);
       ctx.restore();
     }
 
@@ -554,7 +574,7 @@ async function savePNG() {
     const d = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-    const filename = `aurora-noel-${stamp}.png`;
+    const filename = `daylight-furniture-${stamp}.png`;
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -881,13 +901,163 @@ function updatePureMusicBtn() {
   const track = BGM_TRACKS[config.bgm];
   btn.hidden = !track;
   if (!track) return;
+  const dict = pureDict();
   const on = bgmIsPlaying();
+  const text = on ? dict.musicOff : dict.musicOn;
   btn.classList.toggle('playing', on);
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  btn.setAttribute('aria-label', on ? '暂停背景音乐' : '开启背景音乐');
-  btn.title = on ? '暂停背景音乐' : '开启背景音乐';
+  btn.setAttribute('aria-label', text);
+  btn.title = text;
   const label = $('pureMusicLabel');
-  if (label) label.textContent = on ? '暂停音乐' : '开启音乐';
+  if (label) label.textContent = text;
+}
+
+// ------------------------------------------------------------------ 纯享页界面语言（默认英语）与编辑面板默认语言
+
+function pureDict() {
+  return PURE_LANGS[pureLang] || PURE_LANGS.en;
+}
+
+function formatEyebrow() {
+  const dict = pureMode ? pureDict() : PURE_LANGS.en;
+  return dict.eyebrow((config.to || '').trim());
+}
+
+function closePureLangMenu() {
+  const wrap = $('pureLangWrap');
+  const menu = $('pureLangMenu');
+  const btn = $('pureLang');
+  if (wrap) wrap.classList.remove('open');
+  if (menu) menu.hidden = true;
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function syncPureLangUI() {
+  if (!pureMode) return;
+  const dict = pureDict();
+  const btn = $('pureLang');
+  if (btn) {
+    btn.setAttribute('aria-label', dict.lang);
+    btn.title = dict.lang;
+  }
+  const label = $('pureLangLabel');
+  if (label) label.textContent = dict.short;
+  const menu = $('pureLangMenu');
+  if (menu) {
+    menu.setAttribute('aria-label', dict.lang);
+    menu.querySelectorAll('.pure-lang-item').forEach((item) => {
+      const on = item.dataset.lang === pureLang;
+      item.setAttribute('aria-current', on ? 'true' : 'false');
+    });
+  }
+}
+
+function applyPureLang() {
+  if (!pureMode) return;
+  document.documentElement.lang = pureDict().htmlLang;
+  syncPureLangUI();
+  updateScatterUI();
+  updatePureMusicBtn();
+  applyTypography();
+}
+
+function setPureLang(id) {
+  if (!pureMode || !PURE_LANGS[id]) return;
+  pureLang = id;
+  try { sessionStorage.setItem('aurora.lang', id); } catch (err) { /* ignore */ }
+  closePureLangMenu();
+  applyPureLang();
+}
+
+function togglePureLangMenu(ev) {
+  if (ev) ev.stopPropagation();
+  const wrap = $('pureLangWrap');
+  const menu = $('pureLangMenu');
+  const btn = $('pureLang');
+  if (!wrap || !menu || !btn) return;
+  if (menu.hidden) {
+    wrap.classList.add('open');
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+  } else {
+    closePureLangMenu();
+  }
+}
+
+function setupPureLang() {
+  if (!pureMode) return;
+  const wrap = $('pureLangWrap');
+  const btn = $('pureLang');
+  const menu = $('pureLangMenu');
+  if (!wrap || !btn || !menu) return;
+  wrap.hidden = false;
+  menu.innerHTML = '';
+  PURE_LANG_ORDER.forEach((id) => {
+    const dict = PURE_LANGS[id];
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'pure-lang-item';
+    item.dataset.lang = id;
+    item.setAttribute('lang', dict.htmlLang);
+    const name = document.createElement('span');
+    name.textContent = dict.name;
+    name.dir = 'auto';
+    const code = document.createElement('small');
+    code.textContent = dict.short;
+    item.appendChild(name);
+    item.appendChild(code);
+    item.addEventListener('click', (ev) => { ev.stopPropagation(); setPureLang(id); });
+    menu.appendChild(item);
+  });
+  btn.addEventListener('click', togglePureLangMenu);
+  document.addEventListener('pointerdown', (ev) => {
+    if (!wrap.classList.contains('open')) return;
+    if (wrap.contains(ev.target)) return;
+    closePureLangMenu();
+  });
+  applyPureLang();
+}
+
+function buildLangChips() {
+  const wrap = $('langChips');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  PURE_LANG_ORDER.forEach((id) => {
+    const dict = PURE_LANGS[id];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bgm-chip';
+    b.dataset.lang = id;
+    b.setAttribute('aria-pressed', 'false');
+    const strong = document.createElement('strong');
+    strong.textContent = dict.name;
+    b.appendChild(strong);
+    const small = document.createElement('small');
+    small.textContent = id === 'en' ? '默认' : dict.short;
+    b.appendChild(small);
+    b.addEventListener('click', () => selectLang(id));
+    wrap.appendChild(b);
+  });
+  syncLangUI();
+}
+
+function syncLangUI() {
+  const wrap = $('langChips');
+  if (!wrap) return;
+  wrap.querySelectorAll('.bgm-chip').forEach((b) => {
+    const on = b.dataset.lang === (config.lang || 'en');
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function selectLang(id) {
+  if (pureMode || !PURE_LANGS[id]) return;
+  if ((config.lang || 'en') === id) return;
+  config.lang = id;
+  syncLangUI();
+  saveConfig();
+  showToast(`纯享页默认语言 · ${PURE_LANGS[id].name}${id === 'en' ? '（默认）' : ''}`, 1700);
 }
 
 function removePureMusicAuto() {
@@ -1316,6 +1486,7 @@ function bindEvents() {
 
     // 纯享模式：只保留「空格 聚散」「R 重置视角」，其余快捷键一律无效
     if (pureMode) {
+      if (e.key === 'Escape') { closePureLangMenu(); return; }
       if (e.code === 'Space') {
         e.preventDefault();
         toggleScatter();
@@ -1387,6 +1558,19 @@ function detectMobile() {
     || window.innerWidth <= 640;
 }
 
+// 品牌 logo 加载失败时退回 ✦ 单色标记，不影响页面其它功能
+function bindBrandLogoFallback() {
+  document.querySelectorAll('.brand-mark img, .loader-mark img').forEach((img) => {
+    const fallback = () => {
+      const wrap = img.parentElement;
+      if (wrap) wrap.classList.add('logo-fallback');
+      img.remove();
+    };
+    if (img.complete && img.naturalWidth === 0) fallback();
+    else img.addEventListener('error', fallback, { once: true });
+  });
+}
+
 function boot() {
   const status = (text, pct) => {
     if (typeof window.__auroraStatus === 'function') window.__auroraStatus(text, pct);
@@ -1412,10 +1596,12 @@ function boot() {
     } catch (err) { /* ignore */ }
     $('rangeVolume').value = String(Math.round(volume * 100));
 
+    bindBrandLogoFallback();
     buildThemeList();
     buildFontOptions();
     buildColorPresets();
     buildBgmChips();
+    buildLangChips();
     bindEvents();
     syncInputsFromConfig();
     syncThemeChips();
@@ -1423,6 +1609,7 @@ function boot() {
     applyTypography();
     updateScatterUI();
     setupPureMusic();
+    setupPureLang();
 
     status('正在编译极光着色器…', 42);
     stage = new AuroraStage($('scene'), {
@@ -1477,6 +1664,7 @@ function boot() {
       musicPaused: audio ? audio.paused : true,
       bgm: config.bgm || null,
       bgmPlaying: !!(chime && chime.playing),
+      lang: pureMode ? pureLang : (config.lang || 'en'),
       gestureOn,
       dpr: stage ? stage.dpr : 0,
       qualityDrops: stage ? stage._dprDrops : 0,

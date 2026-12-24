@@ -273,7 +273,7 @@ async function setRange(page, selector, value) {
     const pngPath = path.join(SHOTS, '09-export-from-button.png');
     await dl.saveAs(pngPath);
     const sizeKB = Math.round(fs.statSync(pngPath).size / 1024);
-    check('A23 点击存图 → 下载 PNG', /^aurora-noel-\d{8}-\d{6}\.png$/.test(dl.suggestedFilename()) && sizeKB > 100,
+    check('A23 点击存图 → 下载 PNG', /^daylight-furniture-\d{8}-\d{6}\.png$/.test(dl.suggestedFilename()) && sizeKB > 100,
       `${dl.suggestedFilename()} · ${sizeKB} KB`);
 
     await blur(page);
