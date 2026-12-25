@@ -576,8 +576,19 @@ async function measureAudio(page, ms = 1500) {
   // 线上软件渲染首次加载 MediaPipe 模型约需 3 分钟（本地通常数秒内完成），所以最短也要等足 300 秒
   // 用固定间隔轮询（不依赖 rAF，软件渲染下 rAF 轮询可能被拖慢）
   const gestureReady = await sixp.waitForFunction(() => /hand|手/i.test(document.getElementById('gestureBadge').textContent), null, { timeout: 300000, polling: 300 }).then(() => true).catch(() => false);
-  const g2 = await sixp.evaluate((ready) => ({ badge: document.getElementById('gestureBadge').textContent, on: window.__AURORA__.getState().gestureOn, toast: document.getElementById('toast').textContent, ready }), gestureReady);
-  check('C41 手势识别在纯享页真实启动并给出本地化状态提示（假摄像头无手 → 提示把手放进画面）', gestureReady && g2.on === true && /hand/i.test(g2.badge), JSON.stringify(g2));
+  const g2 = await sixp.evaluate((ready) => {
+    const pill = document.getElementById('pureGesturePill');
+    const pr = pill ? pill.getBoundingClientRect() : { left: 0, width: 0, bottom: 0 };
+    return {
+      badge: document.getElementById('gestureBadge').textContent,
+      on: window.__AURORA__.getState().gestureOn,
+      toast: document.getElementById('toast').textContent,
+      ready,
+      pill: { shown: !!pill && !pill.hidden && pr.width > 0, text: document.getElementById('pureGesturePillText').textContent, left: pr.left, bottomGap: window.innerHeight - pr.bottom },
+      vw: window.innerWidth, vh: window.innerHeight,
+    };
+  }, gestureReady);
+  check('C41 手势识别在纯享页真实启动并给出本地化状态提示（假摄像头无手 → 提示把手放进画面；提示条固定在左下角不挡树）', gestureReady && g2.on === true && /hand/i.test(g2.badge) && g2.pill.shown && /hand/i.test(g2.pill.text) && g2.pill.left <= 40 && g2.pill.bottomGap <= 200, JSON.stringify(g2));
   await sixp.screenshot({ path: path.join(OUT, '37-pure-customer-gesture.png') });
   await sixp.click('#pureGesture');
   await sixp.waitForFunction(() => window.__AURORA__.getState().gestureOn === false, null, { timeout: 6000 }).catch(() => {});

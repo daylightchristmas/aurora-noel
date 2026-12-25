@@ -6,10 +6,10 @@ import {
   BGM_TRACKS, BGM_ORDER, PURE_LANGS, PURE_LANG_ORDER,
   MAX_PHOTOS, MAX_LEN,
   sanitizeConfig, encodeShareConfig, decodeSharePayload, compactPhotoToToken, hexToRgba, normalizeHex, clamp,
-} from './config.js?v=20261225c';
+} from './config.js?v=20261225d';
 import { AuroraStage } from './stage.js';
-import { GestureController } from './gestures.js?v=20261225c';
-import { GestureGuide } from './gesture-guide.js?v=20261225c';
+import { GestureController } from './gestures.js?v=20261225d';
+import { GestureGuide } from './gesture-guide.js?v=20261225d';
 import { ChimePlayer } from './chimes.js';
 import {
   SHARE_OWNER, SHARE_REPO,
@@ -1696,14 +1696,14 @@ function setGestureBadge(text, state) {
     badge.textContent = starting ? '' : text;
     badge.className = cls;
   }
-  // 纯享页用状态药丸显示同样的识别状态（摄像头画面不显示）
+  // 纯享页用左下角状态条显示识别状态（不显示摄像头画面，也不挡圣诞树）
   const pill = $('pureGesturePill');
   if (pill) {
-    // 纯享页的手势状态提示会挡住圣诞树，一律不显示（只保留编辑版预览卡里的徽标）
-    if (pureMode) pill.hidden = true;
     pill.className = 'pure-gesture-pill' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
+    // 启动阶段与无文本时隐藏；其余状态（未检测到手 / 识别中 / 张开 / 握拳）显示在左下角
+    pill.hidden = starting || !text;
     const pt = $('pureGesturePillText');
-    if (pt) pt.textContent = text;
+    if (pt) pt.textContent = text || '';
   }
 }
 
