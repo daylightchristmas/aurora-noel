@@ -1,8 +1,12 @@
 // 纯享短链 · 云端数据存取
-// 短链格式：<站点地址>/#s=<id>（约 59 字符）。配置与压缩后的照片（约 420px JPEG）存到
+// 短链格式：<站点地址>/#s=<id>（约 60 字符）。配置与压缩后的照片（约 420px JPEG）存到
 // GitHub 公开仓库 daylightchristmas/aurora-shares 的 s/<id>.json；客户打开短链时从
-// raw.githubusercontent.com 读取一次。编辑端写入需要一个只对该仓库有 Contents 读写权限的
-// GitHub 令牌（fine-grained PAT），只保存在业务自己的浏览器 localStorage 里，不进代码、不进链接。
+// raw.githubusercontent.com（→ jsDelivr → GitHub API）读取一次。
+// 写入有两种方式：
+//   1) 共享中转（推荐）：部署 relay/（见 relay/README.md）后把地址填到 SHARE_RELAY_STATIC，
+//      令牌只存在中转服务里，业务 / 同事的浏览器无需任何配置；
+//   2) 本机直连（未接入中转时的回退）：编辑端在分享弹层粘贴一次只对该仓库有 Contents 读写权限的
+//      GitHub 令牌，令牌只保存在本机浏览器 localStorage，不进代码、不进链接。
 
 import {
   THEMES, FONTS, PURE_LANGS, BGM_TRACKS, DEFAULT_CONFIG, MAX_PHOTOS, sanitizeConfig,
@@ -14,6 +18,73 @@ export const SHARE_BRANCH = 'main';
 export const SHARE_DIR = 's';
 export const SHARE_ID_RE = /^[A-Za-z0-9]{8,24}$/;
 export const SHARE_TOKEN_KEY = 'aurora.share.token';
+
+// 共享中转地址（推荐方式）：把写入 GitHub 的令牌放在中转服务里（部署见 relay/README.md），
+// 业务 / 同事的浏览器就完全不用配置任何令牌，点「生成短链」即可。
+// 部署好后把地址填在下面（如 https://aurora-share.xxx.workers.dev 或你自己网站的 relay.php）；
+// 留空则退回「在本机粘贴 GitHub 令牌直连 GitHub」的旧方式。
+export const SHARE_RELAY_STATIC = '';
+
+/** 当前生效的共享中转地址（空串 = 未接入，需要本机令牌） */
+export function shareRelayUrl() {
+  let raw = SHARE_RELAY_STATIC;
+  try {
+    if (typeof window !== 'undefined' && window.AURORA_SHARE_RELAY) raw = window.AURORA_SHARE_RELAY;
+  } catch (err) { /* ignore */ }
+  const v = String(raw || '').trim().replace(/\/+$/, '');
+  return /^https?:\/\/[^\s/?#]{3,}/i.test(v) ? v : '';
+}
+
+export function hasShareRelay() {
+  return !!shareRelayUrl();
+}
+
+async function postRelay(payload, timeoutMs) {
+  const url = shareRelayUrl();
+  if (!url) return { ok: false, error: 'no-relay' };
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 30000) : null;
+  try {
+    // text/plain 属于 CORS 简单请求，免预检；中转服务只读请求体，不看 Content-Type
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    let data = null;
+    try { data = await res.json(); } catch (err) { /* ignore */ }
+    if (!res.ok || !data || data.ok !== true) {
+      return { ok: false, status: res.status, error: (data && data.error) || 'http' };
+    }
+    return { ok: true, data };
+  } catch (err) {
+    return { ok: false, error: err && err.name === 'AbortError' ? 'timeout' : 'network' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** 经共享中转上传短链；返回 { ok, id, dk, bytes } 或 { ok:false, error, status } */
+export async function uploadShareViaRelay(doc) {
+  if (!shareRelayUrl()) return { ok: false, error: 'no-relay' };
+  const res = await postRelay({ op: 'share', doc }, 35000);
+  if (!res.ok) return res;
+  const d = res.data || {};
+  if (!isShareId(d.id) || typeof d.dk !== 'string' || d.dk.length < 8) return { ok: false, error: 'bad-response' };
+  return { ok: true, id: d.id, dk: d.dk, bytes: JSON.stringify(doc).length };
+}
+
+/** 经共享中转删除短链（凭生成时拿到的删除密钥 dk）；返回 { ok } 或 { ok:false, error, status } */
+export async function deleteShareViaRelay(id, dk) {
+  if (!isShareId(id) || typeof dk !== 'string' || !dk) return { ok: false, error: 'bad-id' };
+  const res = await postRelay({ op: 'delete', id, dk }, 15000);
+  if (res.ok) return { ok: true };
+  return { ok: false, status: res.status, error: res.error || 'http' };
+}
 const API_BASE = `https://api.github.com/repos/${SHARE_OWNER}/${SHARE_REPO}`;
 // 客户读取短链数据的三条通道（按顺序尝试；同一份文件，无需登录、均允许跨域）：
 // 1) raw.githubusercontent.com —— 最快，GitHub 官方 raw

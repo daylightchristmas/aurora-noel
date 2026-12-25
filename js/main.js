@@ -14,6 +14,7 @@ import {
   SHARE_OWNER, SHARE_REPO,
   shareIdFromHash, isShareId, fetchShareDoc, buildShareDoc, makeShareId, uploadShareDoc, deleteShareDoc,
   getShareToken, setShareToken, clearShareToken, looksLikeGithubToken, checkShareToken, guessPureLang,
+  hasShareRelay, uploadShareViaRelay, deleteShareViaRelay,
 } from './cloud-share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +41,7 @@ let pureMode = false;
 let purePhotos = [];
 let pureLang = 'en'; // 纯享页界面语言：默认英语，客户可在左下角切换（15 种，见 PURE_LANG_ORDER）
 let photoPreviewIndex = -1; // 纯享页当前放大预览的照片下标
-let shortShare = null; // 刚生成的云端短链：{ id, sha, url, included }
+let shortShare = null; // 刚生成的云端短链：{ id, sha, dk?, url, included }（经共享中转时 dk 为删除密钥）
 let shortLinkMode = false; // 当前页面是否由云端短链打开（#s=<id>）
 const PURE_URL_MAX = 8000; // 离线内联版链接压到 8,000 字符内（原 4.6 万 → 1/6 左右），客户更容易点开
 
@@ -373,16 +374,22 @@ async function openShare() {
   if (pure.dropped) pureMeta.push(`有 ${pure.dropped} 张照片因链接过长未写入，建议减少照片后重新生成`);
   $('pureMeta').textContent = pureMeta.join(' · ');
 
-  // 云端短链：每次打开弹层都从空白开始（配置可能已改，旧短链不代表当前内容），令牌状态照实显示
+  // 云端短链：每次打开弹层都从空白开始（配置可能已改，旧短链不代表当前内容）
   shortShare = null;
   $('shortUrl').value = '';
   $('shortRevoke').hidden = true;
   $('shortCopy').textContent = '复制短链';
   $('shortSetup').open = false;
+  const relayOn = hasShareRelay();
+  if ($('shortSetup')) $('shortSetup').hidden = relayOn; // 已接入共享中转：无需任何令牌设置
   updateShortTokenState();
-  $('shortMeta').textContent = getShareToken()
-    ? '点「生成短链」，把当前配置与照片（约 420px）存到云端，得到约 60 字符的短链。'
-    : '首次使用短链：先在下方「短链设置」里粘贴一次 GitHub 令牌（只保存在本机浏览器）。';
+  if (relayOn) {
+    $('shortMeta').textContent = '点「生成短链」，把当前配置与照片（约 420px）直接保存到云端，得到约 60 字符的短链；无需任何设置。';
+  } else {
+    $('shortMeta').textContent = getShareToken()
+      ? '点「生成短链」，把当前配置与照片（约 420px）存到云端，得到约 60 字符的短链。'
+      : '首次使用短链：先在下方「短链设置」里粘贴一次 GitHub 令牌（只保存在本机浏览器）。';
+  }
 
   const theme = THEMES[config.theme];
   const font = FONTS[config.font];
@@ -599,6 +606,21 @@ function uploadErrorText(res) {
   return `上传失败（HTTP ${res.status || '?'}）`;
 }
 
+// 共享中转（relay/）返回的错误码 → 中文提示
+function relayErrorText(res) {
+  if (!res) return '短链服务暂时不可用，请稍后重试';
+  if (res.error === 'network') return '无法连接短链服务，请检查网络后重试';
+  if (res.error === 'timeout') return '短链服务响应超时，请稍后重试';
+  if (res.error === 'too-large') return '照片太大，超出了短链服务的上限';
+  if (res.error === 'bad-doc') return '当前内容无法生成短链（数据格式异常），请调整后重试';
+  if (res.error === 'bad-origin') return '短链服务拒绝了当前网站的请求（域名不在允许列表）';
+  if (res.error === 'unauthorized' || res.error === 'no-token' || res.error === 'no-repo') return '短链服务无法写入云端（仓库或令牌配置有问题），请联系管理员';
+  if (res.error === 'rate-limited') return '操作太频繁，请稍等片刻再试';
+  if (res.error === 'not-found') return '这条短链已经不存在（可能已被删除）';
+  if (res.error === 'bad-key') return '删除校验失败：只能在刚生成短链的这一次分享里删除';
+  return `短链服务返回错误（HTTP ${res.status || '?'}${res.error && res.error !== 'http' ? ' / ' + res.error : ''}）`;
+}
+
 function tokenErrText(r) {
   if (!r) return '校验失败，请重试';
   if (r.reason === 'format') return '令牌格式不对：应以 github_pat_ 或 ghp_ 开头（不要带空格或引号）';
@@ -654,8 +676,9 @@ function forgetShortToken() {
 
 async function createShortShare() {
   const meta = $('shortMeta');
+  const relayOn = hasShareRelay();
   const token = getShareToken();
-  if (!token) {
+  if (!relayOn && !token) {
     meta.textContent = '还没有配置 GitHub 令牌：请先在下方「短链设置」里粘贴一次（只保存在本机浏览器）。';
     $('shortSetup').open = true;
     try { $('shortToken').focus(); } catch (err) { /* ignore */ }
@@ -666,9 +689,27 @@ async function createShortShare() {
   const oldText = btn.textContent;
   btn.disabled = true;
   btn.textContent = '生成中…';
-  meta.textContent = '正在压缩照片并写入云端…';
+  meta.textContent = relayOn ? '正在压缩照片并保存到云端（经共享短链服务）…' : '正在压缩照片并写入云端…';
   try {
     const built = await buildCloudDoc();
+    const kb = Math.max(1, Math.round(built.json.length / 1024));
+    const summary = `${built.included ? `含 ${built.included} 张照片挂饰（${built.photoNote}，约 ${kb} KB）` : '不含照片'}`;
+    if (relayOn) {
+      // 共享中转：消息由中转写入同一云端仓库，浏览器无需任何令牌
+      const rres = await uploadShareViaRelay(built.doc);
+      if (!rres.ok) {
+        meta.textContent = relayErrorText(rres);
+        showToast('短链生成失败');
+        return;
+      }
+      const rurl = `${shareBaseUrl()}#s=${rres.id}`;
+      shortShare = { id: rres.id, sha: '', dk: rres.dk, url: rurl, included: built.included, via: 'relay' };
+      $('shortUrl').value = rurl;
+      $('shortRevoke').hidden = false;
+      meta.textContent = `短链 ${rurl.length} 字符 · ${summary} · 已保存到云端（${SHARE_OWNER}/${SHARE_REPO}）`;
+      showToast('短链已生成 · 点「复制短链」发给客户');
+      return;
+    }
     const id = makeShareId();
     const res = await uploadShareDoc(token, id, built.doc);
     if (!res.ok) {
@@ -680,8 +721,7 @@ async function createShortShare() {
     shortShare = { id, sha: res.sha || '', url, included: built.included };
     $('shortUrl').value = url;
     $('shortRevoke').hidden = false;
-    const kb = Math.max(1, Math.round(built.json.length / 1024));
-    meta.textContent = `短链 ${url.length} 字符 · ${built.included ? `含 ${built.included} 张照片挂饰（${built.photoNote}，约 ${kb} KB）` : '不含照片'} · 已保存到 ${SHARE_OWNER}/${SHARE_REPO}`;
+    meta.textContent = `短链 ${url.length} 字符 · ${summary} · 已保存到 ${SHARE_OWNER}/${SHARE_REPO}`;
     showToast('短链已生成 · 点「复制短链」发给客户');
   } catch (err) {
     meta.textContent = `生成失败：${(err && err.message) || '未知错误'}`;
@@ -708,29 +748,42 @@ async function copyShortUrl() {
 
 async function revokeShortShare() {
   if (!shortShare) return;
-  const token = getShareToken();
   const meta = $('shortMeta');
+  const btn = $('shortRevoke');
+  const done = () => {
+    $('shortUrl').value = '';
+    $('shortRevoke').hidden = true;
+    shortShare = null;
+    meta.textContent = '已删除云端数据（CDN 缓存一般几分钟内失效），这条短链已不可再用。';
+    showToast('已删除云端短链');
+  };
+  if (shortShare.dk && hasShareRelay()) {
+    // 共享中转：凭生成时拿到的删除密钥删除，无需令牌
+    if (btn.disabled) return;
+    btn.disabled = true;
+    meta.textContent = '正在删除云端短链…';
+    try {
+      const rres = await deleteShareViaRelay(shortShare.id, shortShare.dk);
+      if (rres.ok) done();
+      else { meta.textContent = relayErrorText(rres); showToast('删除失败'); }
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
+  const token = getShareToken();
   if (!token) {
     meta.textContent = '需要先配置令牌才能删除云端短链。';
     $('shortSetup').open = true;
     return;
   }
-  const btn = $('shortRevoke');
   if (btn.disabled) return;
   btn.disabled = true;
   meta.textContent = '正在删除云端短链…';
   try {
     const res = await deleteShareDoc(token, shortShare.id, shortShare.sha);
-    if (res.ok) {
-      $('shortUrl').value = '';
-      $('shortRevoke').hidden = true;
-      shortShare = null;
-      meta.textContent = '已删除云端数据（CDN 缓存一般几分钟内失效），这条短链已不可再用。';
-      showToast('已删除云端短链');
-    } else {
-      meta.textContent = uploadErrorText(res);
-      showToast('删除失败');
-    }
+    if (res.ok) done();
+    else { meta.textContent = uploadErrorText(res); showToast('删除失败'); }
   } finally {
     btn.disabled = false;
   }

@@ -1,0 +1,5 @@
+{
+  "name": "aurora-share-relay-worker",
+  "private": true,
+  "type": "module"
+}

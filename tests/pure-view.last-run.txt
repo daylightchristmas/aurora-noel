@@ -28,7 +28,7 @@ PASS  C43 纯享页左上角显示 Daylight 横版透明 LOGO（859×226 加载�
 PASS  C44 音乐静音与手势按钮移到右上角（两个 44px 圆形图标钮，在祝福上方，不压圣诞树 / 不压聚散与语言按钮）  — {"rT":{"l":1324,"t":16,"r":1422,"b":60,"w":98,"h":44},"rM":{"l":1324,"t":16,"r":1368,"b":60,"w":44,"h":44},"rG":{"l":1378,"t":16,"r":1422,"b":60,"w":44,"h":44},"overlap":{"toolsGreet":false,"brandGreet":false,"musicGesture":false,"toolsScatter":false,"brandTools":false},"greetTop":66,"vw":1440}
 PASS  C5 客户可点击按钮让粒子散开
 PASS  C16 客户首次触碰画面后内置旋律自动响起（右上角音符亮起、静音斜杠淡出）  — {"playing":true,"label":"Pause Music","cls":"pure-tool pure-tool-music playing","slash":"0"}
-PASS  C20 客户触碰后音频总线确有输出（AudioContext 运行中且 RMS>0.005）  — {"state":"running","rms":0.0725,"peak":0.2918}
+PASS  C20 客户触碰后音频总线确有输出（AudioContext 运行中且 RMS>0.005）  — {"state":"running","rms":0.075,"peak":0.308}
 PASS  C17 点击右上角音符可静音（斜杠出现）且不影响树的散开状态  — {"playing":false,"label":"Play Music","scatterTarget":1,"slash":"1"}
 PASS  C18 再次点击音符可继续播放
 PASS  C22 左下角语言按钮弹出 15 种语言菜单且当前为 English  — {"open":true,"expanded":"true","items":["en","zh","zh-Hant","ja","vi","fil","es","it","fr","de","pt","nl","pl","ru","ar"],"current":"en"}
@@ -39,7 +39,7 @@ PASS  C25 切换 العربية：阿拉伯语按钮文案正常渲染且 html l
 PASS  C26 点击菜单外区域可关闭语言菜单且不改变当前语言  — {"hidden":true,"expanded":"false","lang":"ar"}
 PASS  C27 切回 English 后恢复英文按钮与眉题  — {"lang":"en","scatter":"Gather the Starlight","music":"Pause Music","eyebrow":"FOR ELENA · CHRISTMAS 2026","htmlLang":"en","langBtn":"EN","menuHidden":true,"gesture":"Hand Gesture","gestureTip":"Open palm = scatter · Fist = gather"}
 PASS  C6 空格键可让粒子聚合回树
-PASS  C7 客户可拖拽旋转视角  — theta 0.4827 → -0.5225
+PASS  C7 客户可拖拽旋转视角  — theta 0.469 → -0.5363
 PASS  C8 G/2/H/S/Esc 在纯享模式下全部无效  — {"theme":"rose","panelOpen":false,"hashLen":7966,"modalHidden":true,"gestureOn":false,"bodyClass":"pure"}
 PASS  C9 纯享模式保留 hash（不清理地址栏，可刷新还原）  — hashLen=7966
 PASS  C10 即使强行触发分享/面板也被纯享样式与逻辑拦截  — {"shareModalHidden":true,"panelDisplay":"none"}
@@ -48,12 +48,12 @@ PASS  C12 纯享模式不改写客户本机配置  — null
 PASS  E18 面板选 Español 后纯享链接带 lang=es 且弹层注明默认语言  — 含内置旋律「壁炉圆舞」 · 纯享页默认语言 Español · 含 2 张照片挂饰（已按 8,000 字符预算压缩进链接） · 内联链接 7,943 字符
 PASS  C28 客户打开 lang=es 纯享链接：默认即西班牙语（散开 / 音乐 / 眉题）  — {"lang":"es","scatter":"Dispersar las luces","music":"Activar música","eyebrow":"PARA ELENA · NAVIDAD 2026","htmlLang":"es","btn":"ES"}
 PASS  C29 客户在 lang=es 链接里仍可切回 English，且首次触碰语言按钮同样触发音乐  — {"lang":"en","scatter":"Scatter the Lights","music":"Pause Music","playing":true,"btn":"EN","errs":[]}
-PASS  E20 6 张照片在编辑页沿树 360° 均匀分布（相邻夹角约 60°、正面与背面都有、高度全部错开、无遮挡消失）  — {"gapsDeg":[60,60,60,60,60,60],"front6":2,"back6":2,"distinctT6":6,"minOpacity":0.5,"facings":[0.057,-0.836,-0.893,-0.057,0.836,0.893]}
+PASS  E20 6 张照片在编辑页沿树 360° 均匀分布（相邻夹角约 60°、正面与背面都有、高度全部错开、无遮挡消失）  — {"gapsDeg":[60,60,60,60,60,60],"front6":2,"back6":2,"distinctT6":6,"minOpacity":0.5,"facings":[0.105,-0.809,-0.914,-0.105,0.809,0.914]}
 PASS  E20b 6 张高细节照片全部写入纯享链接，整条链接压到 8,000 字符以内（原 4.5 万）  — {"len":7965,"tokens":[1303,1282,1230,1352,1326,1314],"meta":"含内置旋律「壁炉圆舞」 · 纯享页默认语言 Español · 含 6 张照片挂饰（已按 8,000 字符预算压缩进链接） · 内联链接 7,965 字符"}
 PASS  C30 客户打开 6 张照片的纯享链接：6 张全部还原挂上树（state.photos=6、sprites=6）  — {"pure":true,"photos":6,"sprites":6,"hashLen":7943,"urlHashLen":7942}
-PASS  C31 纯享页 6 张照片前后均匀分布：朝向镜头至少 2 张、背面至少 2 张，全部可见（背面半透明透出）  — {"front":3,"back":3,"info":[{"angle":1.4108,"t":0.64,"x":0.216,"y":4.96,"z":1.339,"facing":0.998,"opacity":0.949,"visible":true},{"angle":2.458,"t":0.34,"x":-1.628,"y":2.86,"z":1.326,"facing":0.44,"opacity":0.949,"visible":true},{"angle":3.5052,"t":0.54,"x":-1.503,"y":4.26,"z":-0.572,"facing":-0.557,"opacity":0.474,"visible":true},{"angle":4.5524,"t":0.25,"x":-0.369,"y":2.23,"z":-2.287,"facing":-0.998,"opacity":0.474,"visible":true},{"angle":5.5996,"t":0.72,"x":0.892,"y":5.52,"z":-0.727,"facing":-0.44,"opacity":0.474,"visible":true},{"angle":0.3636,"t":0.42,"x":1.78,"y":3.42,"z":0.677,"facing":0.557,"opacity":0.949,"visible":true}]}
-PASS  C32 拖拽旋转半圈后，原本在背面的照片转到正面（前后分布随视角真实切换）  — {"flipped":4,"before":[0.998,0.44,-0.557,-0.998,-0.44,0.557],"after":[-0.779,0.154,0.933,0.779,-0.154,-0.933],"errs":[]}
-PASS  C33 纯享页能取到照片挂饰的屏幕命中点（用于点击预览）  — {"pts":6,"hitPt":{"sprite":2,"index":2,"x":737.5,"y":558.7,"r":62.2}}
+PASS  C31 纯享页 6 张照片前后均匀分布：朝向镜头至少 2 张、背面至少 2 张，全部可见（背面半透明透出）  — {"front":3,"back":3,"info":[{"angle":1.4108,"t":0.64,"x":0.216,"y":4.96,"z":1.339,"facing":0.998,"opacity":0.943,"visible":true},{"angle":2.458,"t":0.34,"x":-1.628,"y":2.86,"z":1.326,"facing":0.44,"opacity":0.943,"visible":true},{"angle":3.5052,"t":0.54,"x":-1.503,"y":4.26,"z":-0.572,"facing":-0.558,"opacity":0.472,"visible":true},{"angle":4.5524,"t":0.25,"x":-0.369,"y":2.23,"z":-2.287,"facing":-0.998,"opacity":0.472,"visible":true},{"angle":5.5996,"t":0.72,"x":0.892,"y":5.52,"z":-0.727,"facing":-0.44,"opacity":0.472,"visible":true},{"angle":0.3636,"t":0.42,"x":1.78,"y":3.42,"z":0.677,"facing":0.558,"opacity":0.943,"visible":true}]}
+PASS  C32 拖拽旋转半圈后，原本在背面的照片转到正面（前后分布随视角真实切换）  — {"flipped":4,"before":[0.998,0.44,-0.558,-0.998,-0.44,0.558],"after":[-0.778,0.155,0.933,0.778,-0.155,-0.933],"errs":[]}
+PASS  C33 纯享页能取到照片挂饰的屏幕命中点（用于点击预览）  — {"pts":6,"hitPt":{"sprite":2,"index":2,"x":737.4,"y":558.7,"r":62.2}}
 PASS  C34 点击空白处不会误开照片预览  — {"open":false,"hidden":true}
 PASS  C35 轻点树上照片挂饰打开放大预览（显示链接内原图 data:image/jpeg、含英文提示与关闭 aria，图片在视口内）  — {"open":true,"state":true,"src":"data:image/jpeg;base64,","nw":32,"nh":32,"alt":"Photo gift","hint":"Tap anywhere to close","closeLabel":"Close photo preview","rect":[440,440],"inView":true,"scatterTarget":0}
 PASS  C36 预览打开时空格不误触粒子聚散  — {"stBeforeSpace":0,"stAfterSpace":{"target":0,"open":true}}
@@ -74,16 +74,23 @@ PASS  F3 令牌格式不对：提示格式要求且不保存  — {"state":"令�
 PASS  F4 令牌无效（GitHub 401）：提示重新生成且不保存  — {"state":"令牌无效或已过期（GitHub 401），请重新生成","saved":null}
 PASS  F5 令牌只有读权限：明确提示需 Contents: Read and write，且不保存  — {"state":"令牌能读取但没有写入权限：请把该仓库的 Contents 设为 Read and write","saved":null}
 PASS  F6 校验通过：提示已连接 aurora-shares，令牌只存本机 localStorage（输入框清空、可清除）  — {"state":"已连接 daylightchristmas/aurora-shares ✓ 令牌只保存在本机浏览器（尾号 Op56），可以生成短链了","saved":"github_pat_Ab12…","input":"","clearShown":true}
-PASS  F7 生成短链：PUT 到 repos/daylightchristmas/aurora-shares/contents/s/<10 位随机 id>.json（带分支与 base64 内容，Authorization 正确）  — {"shortId":"oTyzTGnGKW","path":"/repos/daylightchristmas/aurora-shares/contents/s/oTyzTGnGKW.json","branch":"main","bytes":280855}
+PASS  F7 生成短链：PUT 到 repos/daylightchristmas/aurora-shares/contents/s/<10 位随机 id>.json（带分支与 base64 内容，Authorization 正确）  — {"shortId":"QFHAWyMhSG","path":"/repos/daylightchristmas/aurora-shares/contents/s/QFHAWyMhSG.json","branch":"main","bytes":280855}
 PASS  F8 云端文档内容正确：配置（主题/文字/字体/旋律/语言）与 6 张 420×420 JPEG 照片全部写入（≤ 520 KB）  — {"c":{"theme":"rose","l1":"圣诞快乐，阿聪","l2":"都有极光落在窗前","to":"Elena","font":"kai","size":50,"color":"#eef8ff","bgm":"waltz","lang":"es"},"photos":["420x420:20K","420x420:15K","420x420:60K","420x420:59K","420x420:59K","420x420:60K"],"bytes":280855}
-PASS  F9 短链与编辑链接几乎一样短（…/#s=<id>，≤ 70 字符；比内联纯享链接短两个数量级）  — {"shortUrl":"http://127.0.0.1:8137/#s=oTyzTGnGKW","len":35,"editLen":139,"inlineLen":7965,"meta":"短链 35 字符 · 含 6 张照片挂饰（420px，约 274 KB） · 已保存到 daylightchristmas/aurora-shares"}
+PASS  F9 短链与编辑链接几乎一样短（…/#s=<id>，≤ 70 字符；比内联纯享链接短两个数量级）  — {"shortUrl":"http://127.0.0.1:8137/#s=QFHAWyMhSG","len":35,"editLen":139,"inlineLen":7965,"meta":"短链 35 字符 · 含 6 张照片挂饰（420px，约 274 KB） · 已保存到 daylightchristmas/aurora-shares"}
 PASS  F10 客户打开短链：只用 raw 读取一次（无需登录、无令牌），纯享模式还原全部内容与 6 张 420px 照片，页面只连本站与 GitHub  — {"mode":true,"theme":"rose","photos":6,"eyebrow":"PARA ELENA · NAVIDAD 2026","rawHits":1,"hosts":["127.0.0.1:8137","raw.githubusercontent.com"],"errs":[]}
 PASS  F11 短链客户点开照片预览：预览图是 420×420 高清图（data:image/jpeg）  — {"hd":{"open":true,"w":420,"src":"data:image/jpeg;base64,"},"hit":{"r":61.8}}
 PASS  F12 云端文档逐项校验：<script> / <img onerror> 只当文字显示，非法照片地址（javascript: / 外链 / png）全部丢弃  — {"xss":"undefined","pure":true,"photos":0,"line1":"<script>window.__xss=1","line2":"<img src=x onerror=\"wi","to":"<b>Bob</b>","injected":0,"errs":[]}
 PASS  F13 raw 打不开时自动降级：raw → jsDelivr → GitHub API 依次重试，第三条通道成功仍能正常打开  — {"fb":{"pure":true,"photos":6,"line1":"圣诞快乐，阿聪"},"seq":["raw.githubusercontent.com","cdn.jsdelivr.net","api.github.com"]}
 PASS  F14 短链不存在 / 已删除：中文错误页 + 重新加载按钮，不初始化 3D，也不再去试备用通道  — {"zerr":{"status":"这份祝福链接已失效或暂时打不开","note":"请检查网络后重试，或向发送者索取新的链接","retry":true,"errClass":true,"aurora":"undefined","lang":"zh-CN"},"reqs":["raw.githubusercontent.com"]}
 PASS  F15 失效提示跟随浏览器语言（en-US → 英文）  — {"status":"This greeting link is invalid or expired","note":"Check your connection and try again, or ask the sender for a new link","lang":"en"}
-PASS  F16 可一键删除云端短链：DELETE contents/s/<id>.json 带 sha 与分支，界面清空、提示已删除、令牌仍保留  — {"delRec":{"id":"oTyzTGnGKW","sha":"sha-oTyzTGnGKW","branch":"main","message":"delete share: oTyzTGnGKW"},"meta":"已删除云端数据（CDN 缓存一般几分钟内失效），这条短链已不可再用。","url":"","revokeHidden":true}
+PASS  F16 可一键删除云端短链：DELETE contents/s/<id>.json 带 sha 与分支，界面清空、提示已删除、令牌仍保留  — {"delRec":{"id":"QFHAWyMhSG","sha":"sha-QFHAWyMhSG","branch":"main","message":"delete share: QFHAWyMhSG"},"meta":"已删除云端数据（CDN 缓存一般几分钟内失效），这条短链已不可再用。","url":"","revokeHidden":true}
 PASS  F17 短链流程全程无 JS 异常（编辑页无未捕获异常与意外控制台错误）  — {"pageerrs":[],"others":[]}
+PASS  G1 接入共享中转后：分享弹层隐藏令牌设置、无需任何配置，也不要求本机保存过令牌  — {"setupHidden":true,"meta":"点「生成短链」，把当前配置与照片（约 420px）直接保存到云端，得到约 60 字符的短链；无需任何设置。","token":null,"revokeHidden":true}
+PASS  G2 未配令牌也能生成短链：仅向共享中转 POST 一次（op=share，无 Authorization，text/plain），拿回 id / 删除密钥并显示短链  — {"gUrl":"http://127.0.0.1:8137/#s=RelayId001","gMeta":"短链 35 字符 · 含 1 张照片挂饰（420px，约 20 KB） · 已保存到云端（daylightchristmas/aurora-shares）","share":{"id":"RelayId001","via":"relay","hasDk":true},"photo":{"w":420,"h":420},"posts":1}
+PASS  G3 经中转生成的短链，客户打开与直连版完全一致：只读一次 raw，纯享页还原 1 张 420px 照片与默认眉题 Daylight  — {"photos":1,"eyebrow":"FOR DAYLIGHT · CHRISTMAS 2026","raw":1,"errs":[]}
+PASS  G4 删除云端短链走中转：POST op=delete 带 id 与 dk（无令牌），云端文件已删，界面清空并提示已删除  — {"del":{"id":"RelayId001","dkOk":true},"meta":"已删除云端数据（CDN 缓存一般几分钟内失效），这条短链已不可再用。"}
+PASS  G5 中转上游出错（GitHub 写入失败）：提示「短链服务返回错误」且不显示半截短链  — {"meta":"短链服务返回错误（HTTP 502 / github-error）","url":"","revokeHidden":true}
+PASS  G6 中转连不上（网络错误）：提示「无法连接短链服务」，离线内联版仍可正常使用  — {"meta":"无法连接短链服务，请检查网络后重试","url":"","inlineLen":4398}
+PASS  G7 中转流程全程无 JS 异常与意外控制台错误  — []
 
-SUMMARY 86/86 passed
+SUMMARY 93/93 passed

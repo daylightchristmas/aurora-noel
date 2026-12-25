@@ -924,6 +924,141 @@ async function measureAudio(page, ms = 1500) {
     JSON.stringify({ pageerrs: fpageerrs.slice(0, 2), others: ferrs.filter((e) => !/Failed to load resource/.test(e)).slice(0, 2) }));
   await fctx.close();
 
+  // ================= 共享短链中转（relay/）：同事电脑零配置、无需令牌 =================
+  // 模拟中转服务（relay/README.md 的接口契约）：POST {op:'share'|'delete'}。
+  // 真实中转（Worker / 云函数 / PHP）的校验与 GitHub 转发逻辑由 .tmp_relay/test-relay.mjs 与真实部署验证。
+  const RELAY_URL = 'https://relay.aurora.test/relay';
+  const rmock = { posts: [], mode: 'ok', docs: new Map(), seq: 0 };
+  const installRelayRoutes = async (context) => {
+    await context.route((u) => u.href.startsWith('https://relay.aurora.test/'), async (route) => {
+      const req = route.request();
+      const headers = { 'access-control-allow-origin': req.headers()['origin'] || '*', 'content-type': 'application/json' };
+      if (req.method() === 'GET') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, service: 'aurora-share-relay', version: 1 }) });
+      let body = null;
+      try { body = JSON.parse(req.postData() || '{}'); } catch (err) { /* ignore */ }
+      rmock.posts.push({ op: body && body.op, body, auth: req.headers()['authorization'] || '', ct: req.headers()['content-type'] || '' });
+      if (rmock.mode === 'abort') return route.abort('failed');
+      if (rmock.mode === 'fail') return route.fulfill({ status: 502, headers, body: JSON.stringify({ ok: false, error: 'github-error' }) });
+      if (!body) return route.fulfill({ status: 400, headers, body: JSON.stringify({ ok: false, error: 'bad-request' }) });
+      if (body.op === 'share') {
+        rmock.seq += 1;
+        const id = 'RelayId' + String(rmock.seq).padStart(3, '0');
+        const dk = 'dk-' + id + '-secret';
+        rmock.docs.set(id, { doc: body.doc, dk });
+        fmock.docs.set(id, JSON.stringify(body.doc)); // 等价于中转写入 GitHub，客户读取通道照旧
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, id, dk }) });
+      }
+      if (body.op === 'delete') {
+        const rec = rmock.docs.get(body.id);
+        if (!rec || rec.dk !== body.dk) return route.fulfill({ status: 403, headers, body: JSON.stringify({ ok: false, error: 'bad-key' }) });
+        rmock.docs.delete(body.id);
+        fmock.docs.delete(body.id);
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true }) });
+      }
+      return route.fulfill({ status: 400, headers, body: JSON.stringify({ ok: false, error: 'bad-op' }) });
+    });
+  };
+
+  const gctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await installRelayRoutes(gctx);
+  await gctx.addInitScript((u) => { window.AURORA_SHARE_RELAY = u; }, RELAY_URL);
+  const gp = await gctx.newPage();
+  const gerrs = [];
+  gp.on('pageerror', (e) => gerrs.push(String(e)));
+  gp.on('console', (m) => { if (m.type() === 'error') gerrs.push('[console] ' + m.text()); });
+  await gp.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await gp.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 150000 });
+  await gp.setInputFiles('#inputPhoto', [path.join(FIX, 'photo1.jpg')]);
+  await gp.waitForFunction(() => window.__AURORA__.getState().photos === 1, null, { timeout: 90000 });
+  await gp.click('#btnShare');
+  await gp.waitForFunction(() => !document.getElementById('shareModal').hidden, null, { timeout: 60000 });
+  await gp.waitForFunction(() => document.getElementById('pureUrl').value.length > 10, null, { timeout: 90000 });
+  const gUi = await gp.evaluate(() => ({
+    setupHidden: document.getElementById('shortSetup').hidden,
+    meta: document.getElementById('shortMeta').textContent,
+    token: localStorage.getItem('aurora.share.token'),
+    revokeHidden: document.getElementById('shortRevoke').hidden,
+  }));
+  check('G1 接入共享中转后：分享弹层隐藏令牌设置、无需任何配置，也不要求本机保存过令牌',
+    gUi.setupHidden === true && /无需任何设置/.test(gUi.meta) && gUi.token === null && gUi.revokeHidden === true,
+    JSON.stringify(gUi));
+
+  await gp.click('#shortCreate');
+  await gp.waitForFunction(() => document.getElementById('shortUrl').value.startsWith('http') || /生成失败|短链服务返回错误|无法连接短链服务/.test(document.getElementById('shortMeta').textContent), null, { timeout: 90000 });
+  const gUrl = await gp.inputValue('#shortUrl');
+  const gMeta = await gp.textContent('#shortMeta');
+  const gState = await gp.evaluate(() => ({ share: window.__AURORA__.shortShare(), revokeHidden: document.getElementById('shortRevoke').hidden, meta: document.getElementById('shortMeta').textContent }));
+  const gSharePost = rmock.posts.filter((p) => p.op === 'share')[0];
+  const gId = (gUrl.split('#s=')[1] || '').trim();
+  const gPhoto = gSharePost && gSharePost.body && gSharePost.body.doc ? await gp.evaluate(async (u) => {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = u; });
+    return { w: img.naturalWidth, h: img.naturalHeight };
+  }, gSharePost.body.doc.p[0]) : null;
+  check('G2 未配令牌也能生成短链：仅向共享中转 POST 一次（op=share，无 Authorization，text/plain），拿回 id / 删除密钥并显示短链',
+    !!gSharePost && gSharePost.auth === '' && /text\/plain/.test(gSharePost.ct) && rmock.posts.length === 1
+    && /^[A-Za-z0-9]{10}$/.test(gId) && gUrl.length <= 70 && /短链 \d+ 字符/.test(gMeta) && /含 1 张照片挂饰（420px/.test(gMeta) && /已保存到云端/.test(gMeta)
+    && gState.revokeHidden === false && gState.share && gState.share.via === 'relay' && /^dk-/.test(gState.share.dk || '')
+    && gSharePost.body.doc.v === 1 && Array.isArray(gSharePost.body.doc.p) && gSharePost.body.doc.p.length === 1 && !!gPhoto && gPhoto.w === 420 && gPhoto.h === 420,
+    JSON.stringify({ gUrl, gMeta, share: gState.share && { id: gState.share.id, via: gState.share.via, hasDk: !!gState.share.dk }, photo: gPhoto, posts: rmock.posts.length }));
+  await gp.screenshot({ path: path.join(OUT, '40-pure-share-relay.png') });
+
+  // 客户照旧从 raw 读取（全新上下文、无令牌、无中转参与）
+  fmock.reqs.length = 0;
+  const g2ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await installShortRoutes(g2ctx);
+  const g2p = await g2ctx.newPage();
+  const g2errs = [];
+  g2p.on('pageerror', (e) => g2errs.push(String(e)));
+  g2p.on('console', (m) => { if (m.type() === 'error') g2errs.push('[console] ' + m.text()); });
+  await g2p.goto(gUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await g2p.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 150000 });
+  await g2p.waitForFunction(() => window.__AURORA__.getState().photos === 1 && window.__AURORA__.photoInfo().length === 1, null, { timeout: 40000 });
+  await waitGathered(g2p);
+  await g2p.waitForTimeout(500);
+  const gcust = await g2p.evaluate(() => ({
+    st: window.__AURORA__.getState(), pure: window.__AURORA__.getState().pure, shortMode: window.__AURORA__.shortLinkMode(),
+    info: window.__AURORA__.photoInfo(), eyebrow: document.getElementById('eyebrowText').textContent, hash: location.hash,
+  }));
+  check('G3 经中转生成的短链，客户打开与直连版完全一致：只读一次 raw，纯享页还原 1 张 420px 照片与默认眉题 Daylight',
+    gcust.pure === true && gcust.shortMode === true && gcust.st.photos === 1 && gcust.info.length === 1 && gcust.info[0].visible && /DAYLIGHT/.test(gcust.eyebrow)
+    && gcust.hash === `#s=${gId}` && fmock.reqs.filter((r) => r.host === 'raw.githubusercontent.com').length === 1
+    && rmock.posts.filter((p) => p.op === 'share').length === 1 && g2errs.length === 0,
+    JSON.stringify({ photos: gcust.st.photos, eyebrow: gcust.eyebrow, raw: fmock.reqs.length, errs: g2errs.slice(0, 2) }));
+  await g2ctx.close();
+
+  // 删除：凭生成时拿到的 dk，经中转删除，同样不需要令牌
+  await gp.click('#shortRevoke');
+  await gp.waitForFunction(() => /已删除|失败|错误|无法连接/.test(document.getElementById('shortMeta').textContent), null, { timeout: 20000 });
+  const gRev = await gp.evaluate(() => ({ meta: document.getElementById('shortMeta').textContent, url: document.getElementById('shortUrl').value, revokeHidden: document.getElementById('shortRevoke').hidden, share: window.__AURORA__.shortShare(), token: localStorage.getItem('aurora.share.token') }));
+  const gDelPost = rmock.posts.filter((p) => p.op === 'delete').pop();
+  check('G4 删除云端短链走中转：POST op=delete 带 id 与 dk（无令牌），云端文件已删，界面清空并提示已删除',
+    !!gDelPost && gDelPost.auth === '' && gDelPost.body.id === gId && gDelPost.body.dk === `dk-${gId}-secret`
+    && rmock.docs.size === 0 && !fmock.docs.has(gId) && gRev.url === '' && gRev.revokeHidden === true && gRev.share === null
+    && /已删除云端数据/.test(gRev.meta) && gRev.token === null,
+    JSON.stringify({ del: gDelPost && { id: gDelPost.body.id, dkOk: gDelPost.body.dk === `dk-${gId}-secret` }, meta: gRev.meta }));
+
+  // 中转上游异常 / 连不上：给出明确中文提示，不残留半条短链
+  rmock.mode = 'fail';
+  await gp.click('#shortCreate');
+  await gp.waitForFunction(() => /短链服务返回错误|失败|无法连接/.test(document.getElementById('shortMeta').textContent), null, { timeout: 90000 });
+  const gFail = await gp.evaluate(() => ({ meta: document.getElementById('shortMeta').textContent, url: document.getElementById('shortUrl').value, revokeHidden: document.getElementById('shortRevoke').hidden }));
+  check('G5 中转上游出错（GitHub 写入失败）：提示「短链服务返回错误」且不显示半截短链',
+    /短链服务返回错误/.test(gFail.meta) && gFail.url === '' && gFail.revokeHidden === true,
+    JSON.stringify(gFail));
+  rmock.mode = 'abort';
+  await gp.click('#shortCreate');
+  await gp.waitForFunction(() => /无法连接短链服务|失败|错误/.test(document.getElementById('shortMeta').textContent), null, { timeout: 90000 });
+  const gAbort = await gp.evaluate(() => ({ meta: document.getElementById('shortMeta').textContent, url: document.getElementById('shortUrl').value, inlineLen: document.getElementById('pureUrl').value.length }));
+  check('G6 中转连不上（网络错误）：提示「无法连接短链服务」，离线内联版仍可正常使用',
+    /无法连接短链服务/.test(gAbort.meta) && gAbort.url === '' && gAbort.inlineLen > 10,
+    JSON.stringify(gAbort));
+  rmock.mode = 'ok';
+  check('G7 中转流程全程无 JS 异常与意外控制台错误',
+    gerrs.filter((e) => !/Failed to load resource/.test(e)).length === 0,
+    JSON.stringify(gerrs.filter((e) => !/Failed to load resource/.test(e)).slice(0, 2)));
+  await gctx.close();
+
   await browser.close();
   const passed = results.filter((r) => r.pass).length;
   console.log(`\nSUMMARY ${passed}/${results.length} passed`);
