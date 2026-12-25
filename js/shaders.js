@@ -121,15 +121,10 @@ void main() {
   float sRaw = clamp(uScatter * 1.55 - aSeed.x * 0.55, 0.0, 1.0);
   float s = sRaw * sRaw * (3.0 - 2.0 * sRaw);
 
-  // 散开目标：Daylight LOGO 粒子广告牌。用相机右 / 上 / 后向量把 Logo 平面换算到世界坐标，
-  // 因此无论视角怎么旋转、缩放，Logo 始终正对镜头、水平居中于树心高度。
-  vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-  vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  vec3 camBack = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-  vec3 logoPos = vec3(0.0, uAnchorY, 0.0)
-    + camRight * (aScatter.x * uLogoScale)
-    + camUp * (aScatter.y * uLogoScale)
-    + camBack * (aScatter.z * uLogoScale);
+  // 散开目标：Daylight LOGO 粒子平面。LOGO 固定在世界坐标中（位于树心的 XY 平面，面向 +Z），
+  // 与圣诞树使用同一套旋转逻辑：镜头怎么绕树转，LOGO 就跟着怎么转（侧看变窄、转到背面即镜像），
+  // 不再始终正对镜头。
+  vec3 logoPos = vec3(0.0, uAnchorY, 0.0) + aScatter * uLogoScale;
 
   vec3 pos = mix(position, logoPos, s);
 

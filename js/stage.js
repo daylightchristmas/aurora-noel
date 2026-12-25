@@ -1071,8 +1071,8 @@ export class AuroraStage {
     );
     this.camera.lookAt(0, this.fitTargetY, 0);
 
-    // LOGO 广告牌：世界尺寸固定（不随视口拉伸），因此和圣诞树一样随镜头缩放一起放大 / 缩小；
-    // 广告牌仍用相机基向量定向，任何角度看都正对镜头。
+    // LOGO 平面固定在世界坐标里（位于树心 XY 平面），与圣诞树共用同一套旋转 / 缩放：
+    // 镜头绕树转动时 LOGO 跟着转，镜头拉近 / 拉远时 LOGO 和树一起放大 / 缩小。
     const la = this.logoAspect || 3.8;
     this.treeUniforms.uAnchorY.value = this.fitTargetY;
     this.treeUniforms.uLogoScale.value = Math.min(1.32, 5.0 / la);
