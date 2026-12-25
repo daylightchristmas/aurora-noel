@@ -1775,17 +1775,13 @@ body.pure .gesture-zone .gesture-video-wrap { border-radius: 0; }
 body.pure .gesture-zone .gesture-badge,
 body.pure .gesture-zone .gesture-meta { display: none; }
 
-/* 纯享页专用：手势判定状态条（不露摄像头画面），固定在左下角不挡圣诞树 */
+/* 手势判定状态条：编辑版排在左下角手势预览卡下方，纯享页固定在左下角 */
 .pure-gesture-pill { display: none; }
-body.pure .pure-gesture-pill:not([hidden]) {
-  position: fixed;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: calc(78px + env(safe-area-inset-bottom));
-  z-index: 24;
+.pure-gesture-pill:not([hidden]) {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  max-width: min(250px, calc(100vw - 32px));
+  max-width: min(250px, calc(100vw - 48px));
   padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -1799,6 +1795,12 @@ body.pure .pure-gesture-pill:not([hidden]) {
   text-align: start;
   pointer-events: none;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+body.pure .pure-gesture-pill:not([hidden]) {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  z-index: 24;
 }
 @media (max-width: 640px) {
   body.pure .pure-gesture-pill:not([hidden]) {
@@ -1817,20 +1819,20 @@ body.pure .pure-gesture-pill:not([hidden]) {
   background: var(--accent);
   box-shadow: 0 0 10px var(--accent);
 }
-body.pure .pure-gesture-pill.state-open {
+.pure-gesture-pill.state-open {
   background: var(--accent);
   border-color: transparent;
   color: #06131f;
   font-weight: 700;
 }
-body.pure .pure-gesture-pill.state-open .pure-gesture-dot { background: #06131f; box-shadow: none; }
-body.pure .pure-gesture-pill.state-fist {
+.pure-gesture-pill.state-open .pure-gesture-dot { background: #06131f; box-shadow: none; }
+.pure-gesture-pill.state-fist {
   background: #ffd27a;
   border-color: transparent;
   color: #1c0b00;
   font-weight: 700;
 }
-body.pure .pure-gesture-pill.state-fist .pure-gesture-dot { background: #1c0b00; box-shadow: none; }
+.pure-gesture-pill.state-fist .pure-gesture-dot { background: #1c0b00; box-shadow: none; }
 
 .pure-tool .pt-help-icon {
   font-family: var(--font-display), Georgia, "Times New Roman", serif;

@@ -6,10 +6,10 @@ import {
   BGM_TRACKS, BGM_ORDER, PURE_LANGS, PURE_LANG_ORDER,
   MAX_PHOTOS, MAX_LEN,
   sanitizeConfig, encodeShareConfig, decodeSharePayload, compactPhotoToToken, hexToRgba, normalizeHex, clamp,
-} from './config.js?v=20261225d';
+} from './config.js?v=20261225e';
 import { AuroraStage } from './stage.js';
-import { GestureController } from './gestures.js?v=20261225d';
-import { GestureGuide } from './gesture-guide.js?v=20261225d';
+import { GestureController } from './gestures.js?v=20261225e';
+import { GestureGuide } from './gesture-guide.js?v=20261225e';
 import { ChimePlayer } from './chimes.js';
 import {
   SHARE_OWNER, SHARE_REPO,
