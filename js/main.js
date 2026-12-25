@@ -14,7 +14,7 @@ import {
   SHARE_OWNER, SHARE_REPO,
   shareIdFromHash, isShareId, fetchShareDoc, buildShareDoc, makeShareId, uploadShareDoc, deleteShareDoc,
   getShareToken, setShareToken, clearShareToken, looksLikeGithubToken, checkShareToken, guessPureLang,
-  hasShareRelay, uploadShareViaRelay, deleteShareViaRelay,
+  hasShareRelay, uploadShareViaRelay, deleteShareViaRelay, setupTokenFromHash,
 } from './cloud-share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -43,6 +43,7 @@ let pureLang = 'en'; // 纯享页界面语言：默认英语，客户可在左�
 let photoPreviewIndex = -1; // 纯享页当前放大预览的照片下标
 let shortShare = null; // 刚生成的云端短链：{ id, sha, dk?, url, included }（经共享中转时 dk 为删除密钥）
 let shortLinkMode = false; // 当前页面是否由云端短链打开（#s=<id>）
+let setupLinkApplied = ''; // 本页由一键配置链接（#setup=<token>）打开时保存成功的令牌（仅用于提示尾号）
 const PURE_URL_MAX = 8000; // 离线内联版链接压到 8,000 字符内（原 4.6 万 → 1/6 左右），客户更容易点开
 
 // ------------------------------------------------------------------ 基础工具
@@ -118,6 +119,16 @@ function showShortLinkError() {
 }
 
 async function loadConfig() {
+  // 一键配置链接：#setup=<token>（给同事的电脑用）→ 把令牌存进这台浏览器并清理地址栏，
+  // 之后按普通编辑页加载（不覆盖本机已保存的定制内容）
+  const setupTok = setupTokenFromHash(location.hash);
+  if (setupTok) {
+    if (setShareToken(setupTok)) setupLinkApplied = setupTok;
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch (err) { /* file:// 下可能失败，忽略（未知 hash 会被 decodeSharePayload 忽略） */ }
+  }
+
   let saved = null;
   try {
     saved = JSON.parse(localStorage.getItem('aurora.config') || 'null');
@@ -382,6 +393,11 @@ async function openShare() {
   $('shortSetup').open = false;
   const relayOn = hasShareRelay();
   if ($('shortSetup')) $('shortSetup').hidden = relayOn; // 已接入共享中转：无需任何令牌设置
+  // 一键配置链接（给同事的电脑）：每次打开弹层都重新生成，不保留上一条
+  if ($('setupLink')) $('setupLink').value = '';
+  if ($('setupLinkRow')) $('setupLinkRow').hidden = true;
+  if ($('setupLinkMeta')) $('setupLinkMeta').hidden = true;
+  if ($('setupLinkCopy')) $('setupLinkCopy').textContent = '复制配置链接';
   updateShortTokenState();
   if (relayOn) {
     $('shortMeta').textContent = '点「生成短链」，把当前配置与照片（约 420px）直接保存到云端，得到约 60 字符的短链；无需任何设置。';
@@ -423,6 +439,8 @@ function closeShare() {
   $('shareModal').hidden = true;
   // 令牌输入框不留明文（已保存的令牌仍在 localStorage，只在本机浏览器）
   try { $('shortToken').value = ''; } catch (err) { /* ignore */ }
+  // 一键配置链接里含令牌，关掉弹层时一并清掉，不留在页面上
+  try { $('setupLink').value = ''; } catch (err) { /* ignore */ }
 }
 
 /** 分享用站点根地址：去掉 index.html 与查询串（目录地址可直接打开），让链接再短 10 个字符 */
@@ -636,6 +654,14 @@ function updateShortTokenState() {
   const st = $('shortTokenState');
   const clr = $('shortTokenClear');
   if (clr) clr.hidden = !token;
+  // 只有「本机令牌直连」模式才需要一键配置链接（接入共享中转后同事本来就无需配置）
+  const mk = $('setupLinkMake');
+  if (mk) mk.hidden = hasShareRelay() || !token;
+  if (!token) {
+    if ($('setupLink')) $('setupLink').value = '';
+    if ($('setupLinkRow')) $('setupLinkRow').hidden = true;
+    if ($('setupLinkMeta')) $('setupLinkMeta').hidden = true;
+  }
   if (!st) return;
   st.textContent = token
     ? `已配置令牌（尾号 ${token.slice(-4)}，只保存在本机浏览器）`
@@ -672,6 +698,41 @@ function forgetShortToken() {
   clearShareToken();
   updateShortTokenState();
   showToast('已清除本机保存的令牌');
+}
+
+// 一键配置链接：把本机保存的令牌写进链接的 hash（#setup=<token>），同事在自己电脑的浏览器打开一次，
+// 页面会自动把令牌保存到他的 localStorage 并清理地址栏，之后他直接点「生成短链」即可。不经过任何服务器。
+function makeSetupLink() {
+  const token = getShareToken();
+  const meta = $('setupLinkMeta');
+  if (hasShareRelay()) return; // 已接共享中转，无需令牌
+  if (!token) {
+    showToast('先在下方「短链设置」里保存令牌，再生成配置链接');
+    $('shortSetup').open = true;
+    try { $('shortToken').focus(); } catch (err) { /* ignore */ }
+    return;
+  }
+  const url = `${shareBaseUrl()}#setup=${token}`;
+  $('setupLink').value = url;
+  $('setupLinkRow').hidden = false;
+  meta.hidden = false;
+  meta.textContent = `一键配置链接 ${url.length} 字符：在同事电脑的浏览器打开一次，令牌会自动保存并清理地址栏，之后他直接点「生成短链」即可（换浏览器或清站点数据后需重新打开）。这条链接含令牌，只私下发给同事，不要发到群里或外部；令牌泄露或过期时，去 GitHub 撤销后在下方清除令牌并重新生成。`;
+  showToast('已生成一键配置链接 · 点「复制配置链接」');
+  try { $('setupLink').focus(); $('setupLink').select(); } catch (err) { /* ignore */ }
+}
+
+async function copySetupLink() {
+  if (!$('setupLink').value) {
+    showToast('请先点「给同事生成一键配置链接」');
+    return;
+  }
+  const ok = await copyToClipboard('setupLink');
+  if (ok) {
+    showToast('配置链接已复制 · 只私下发给同事');
+    flashButton('setupLinkCopy', '已复制 ✓', '复制配置链接');
+  } else {
+    showToast('自动复制失败，请全选输入框内容后按 Ctrl / Cmd + C 手动复制');
+  }
 }
 
 async function createShortShare() {
@@ -1996,6 +2057,12 @@ function bindEvents() {
   $('shortRevoke').addEventListener('click', revokeShortShare);
   $('shortTokenSave').addEventListener('click', saveShortToken);
   $('shortTokenClear').addEventListener('click', forgetShortToken);
+  // 给同事的一键配置链接
+  $('setupLinkMake').addEventListener('click', makeSetupLink);
+  $('setupLinkCopy').addEventListener('click', copySetupLink);
+  $('setupLink').addEventListener('focus', (e) => {
+    try { e.target.select(); } catch (err) { /* ignore */ }
+  });
   $('shortUrl').addEventListener('focus', (e) => {
     try { e.target.select(); } catch (err) { /* ignore */ }
   });
@@ -2163,6 +2230,10 @@ async function boot() {
     buildBgmChips();
     buildLangChips();
     bindEvents();
+    if (setupLinkApplied) {
+      showToast(`已在本机保存短链令牌（尾号 ${setupLinkApplied.slice(-4)}），之后可直接点「生成短链」`, 5200);
+      updateShortTokenState();
+    }
     syncInputsFromConfig();
     syncThemeChips();
     applyThemeToUI(THEMES[config.theme]);
@@ -2247,6 +2318,9 @@ async function boot() {
     shortShare: () => (shortShare ? { ...shortShare } : null),
     shortLinkMode: () => shortLinkMode,
     createShortShare,
+    makeSetupLink,
+    setupLink: () => ($('setupLink') ? $('setupLink').value : ''),
+    setupLinkApplied: () => setupLinkApplied,
   };
 
   // 首次渲染两帧后收起加载层

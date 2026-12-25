@@ -149,6 +149,18 @@ export function looksLikeGithubToken(token) {
   return typeof token === 'string' && /^(ghp_|gho_|github_pat_)[A-Za-z0-9_]{20,}$/.test(token.trim());
 }
 
+/**
+ * 一键配置链接：#setup=<token>（token 在 hash 里，不会随请求发给服务器）。
+ * 只接受合法格式的令牌；不是配置链接或格式不对时返回 ''，页面按普通地址加载。
+ */
+export function setupTokenFromHash(hash) {
+  if (typeof hash !== 'string') return '';
+  const m = /^#setup=([A-Za-z0-9_]+)$/.exec(hash.trim());
+  if (!m) return '';
+  const token = m[1];
+  return looksLikeGithubToken(token) ? token : '';
+}
+
 /** 校验令牌是否可读写 aurora-shares（GET 仓库信息，看 push 权限） */
 export async function checkShareToken(token) {
   const t = String(token || '').trim();

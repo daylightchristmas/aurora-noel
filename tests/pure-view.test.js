@@ -1059,6 +1059,108 @@ async function measureAudio(page, ms = 1500) {
     JSON.stringify(gerrs.filter((e) => !/Failed to load resource/.test(e)).slice(0, 2)));
   await gctx.close();
 
+  // ================= 一键配置链接（#setup=<token>）：同事电脑不用粘贴令牌，点一次即可生成高清短链 =================
+  const SETUP_TOKEN = 'github_pat_Zz98Yy76Xx54Ww32Vv10Uu98Tt76Ss54';
+  const baseRoot = new URL(BASE).origin + new URL(BASE).pathname.replace(/\/index\.html?$/i, '/');
+  const honey = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await installShortRoutes(honey);
+  const hopen = await honey.newPage();
+  const hoErrs = [];
+  hopen.on('pageerror', (e) => hoErrs.push(String(e)));
+  hopen.on('console', (m) => { if (m.type() === 'error') hoErrs.push('[console] ' + m.text()); });
+  await hopen.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await hopen.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 90000 });
+  // 模拟业务本机已保存令牌（正式流程是在「短链设置」里保存并校验过）
+  await hopen.evaluate((t) => localStorage.setItem('aurora.share.token', t), SETUP_TOKEN);
+  await hopen.click('#btnShare');
+  await hopen.waitForFunction(() => !document.getElementById('shareModal').hidden && document.getElementById('pureUrl').value.length > 10, null, { timeout: 90000 });
+  const hOwner0 = await hopen.evaluate(() => ({
+    makeShown: !document.getElementById('setupLinkMake').hidden && document.getElementById('setupLinkMake').getBoundingClientRect().width > 0,
+    rowHidden: document.getElementById('setupLinkRow').hidden,
+  }));
+  await hopen.click('#setupLinkMake');
+  const hOwner = await hopen.evaluate(() => ({
+    link: document.getElementById('setupLink').value,
+    rowHidden: document.getElementById('setupLinkRow').hidden,
+    meta: document.getElementById('setupLinkMeta').textContent,
+    makeShown: !document.getElementById('setupLinkMake').hidden,
+    hash: location.hash,
+  }));
+  check('H1 已保存令牌时分享弹层出现「给同事生成一键配置链接」：生成 <站点根>/#setup=<token>，带保密提醒且不显示在地址栏',
+    hOwner0.makeShown && hOwner0.rowHidden && hOwner.makeShown && !hOwner.rowHidden && hOwner.link === `${baseRoot}#setup=${SETUP_TOKEN}`
+    && hOwner.meta.includes('只私下发给同事') && /打开一次/.test(hOwner.meta) && hOwner.hash === ''
+    && hoErrs.length === 0,
+    JSON.stringify({ link: hOwner.link.replace(/github_pat_.*/, 'github_pat_<token>'), baseRoot, errs: hoErrs.slice(0, 2) }));
+  await hopen.screenshot({ path: path.join(OUT, '41-pure-setup-link.png') });
+  await honey.close();
+
+  // 同事端：全新浏览器（无令牌、无定制），点开配置链接一次
+  fmock.reqs.length = 0;
+  const hctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await installShortRoutes(hctx);
+  const hp = await hctx.newPage();
+  const herrs = [];
+  const hreqs = [];
+  hp.on('pageerror', (e) => herrs.push(String(e)));
+  hp.on('console', (m) => { if (m.type() === 'error') herrs.push('[console] ' + m.text()); });
+  hp.on('request', (r) => hreqs.push(r.url()));
+  await hp.goto(hOwner.link, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await hp.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 90000 });
+  const hCol = await hp.evaluate(() => ({
+    token: localStorage.getItem('aurora.share.token'),
+    applied: window.__AURORA__.setupLinkApplied(),
+    hash: location.hash, href: location.href,
+    st: window.__AURORA__.getState(),
+    pure: window.__AURORA__.getState().pure,
+    shortMode: window.__AURORA__.shortLinkMode(),
+    setupField: window.__AURORA__.setupLink(),
+  }));
+  check('H2 同事浏览器打开一键配置链接：令牌自动保存、地址栏里的 #setup= 已清理、按普通编辑页加载（不误入纯享）',
+    hCol.token === SETUP_TOKEN && hCol.applied === SETUP_TOKEN && hCol.hash === '' && !/setup=/.test(hCol.href)
+    && hCol.pure === false && hCol.shortMode === false && hCol.st.mode === 'edit' && hCol.st.photos === 0
+    && hCol.setupField === '' && hreqs.every((u) => !u.includes('github_pat_')),
+    JSON.stringify({ tokenTail: hCol.token ? hCol.token.slice(-4) : null, applied: !!hCol.applied, hash: hCol.hash, href: hCol.href, mode: hCol.st.mode }));
+
+  // 同事直接点「生成短链」，不再粘贴任何东西
+  await hp.click('#btnShare');
+  await hp.waitForFunction(() => !document.getElementById('shareModal').hidden && document.getElementById('pureUrl').value.length > 10, null, { timeout: 90000 });
+  const hUi = await hp.evaluate(() => ({
+    makeShown: !document.getElementById('setupLinkMake').hidden,
+    meta: document.getElementById('shortMeta').textContent,
+    tokenState: document.getElementById('shortTokenState').textContent,
+    tokenInput: document.getElementById('shortToken').value,
+  }));
+  await hp.click('#shortCreate');
+  await hp.waitForFunction(() => /^http/.test(document.getElementById('shortUrl').value) || /失败|错误|权限|令牌|无法连接/.test(document.getElementById('shortMeta').textContent), null, { timeout: 90000 });
+  const hGen = await hp.evaluate(() => ({
+    url: document.getElementById('shortUrl').value,
+    meta: document.getElementById('shortMeta').textContent,
+    share: window.__AURORA__.shortShare(),
+    revokeHidden: document.getElementById('shortRevoke').hidden,
+    token: localStorage.getItem('aurora.share.token'),
+  }));
+  const hPut = fmock.reqs.filter((r) => r.method === 'PUT')[0];
+  check('H3 同事零配置生成高清短链：弹层显示令牌已就绪（无需输入），点「生成短链」直接 PUT 云端并得到 #s= 短链',
+    hUi.makeShown && /点「生成短链」/.test(hUi.meta) && /已配置令牌（尾号 /.test(hUi.tokenState) && hUi.tokenInput === ''
+    && !!hPut && hPut.auth === `Bearer ${SETUP_TOKEN}` && hGen.url === `${baseRoot}#s=${hGen.share && hGen.share.id}`
+    && /^[A-Za-z0-9]{10}$/.test((hGen.share && hGen.share.id) || '') && !hGen.revokeHidden && /短链 \d+ 字符/.test(hGen.meta)
+    && hGen.token === SETUP_TOKEN && herrs.filter((e) => !/Failed to load resource/.test(e)).length === 0
+    && hreqs.every((u) => !u.includes('github_pat_')),
+    JSON.stringify({ urlLen: hGen.url.length, meta: hGen.meta, put: !!hPut, errs: herrs.slice(0, 2) }));
+
+  // 格式不对的「配置链接」不能把垃圾写进 localStorage
+  const hbadctx = await browser.newContext({ viewport: { width: 1024, height: 700 } });
+  await installShortRoutes(hbadctx);
+  const hbad = await hbadctx.newPage();
+  await hbad.goto(`${baseRoot}#setup=not-a-token`, { waitUntil: 'domcontentloaded' });
+  await hbad.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 90000 });
+  const hBad = await hbad.evaluate(() => ({ token: localStorage.getItem('aurora.share.token'), pure: window.__AURORA__.getState().pure, applied: window.__AURORA__.setupLinkApplied() }));
+  check('H4 伪造 / 格式错误的 #setup= 链接被忽略：不写 localStorage、不进入纯享模式',
+    hBad.token === null && hBad.pure === false && hBad.applied === '',
+    JSON.stringify(hBad));
+  await hbadctx.close();
+  await hctx.close();
+
   await browser.close();
   const passed = results.filter((r) => r.pass).length;
   console.log(`\nSUMMARY ${passed}/${results.length} passed`);
