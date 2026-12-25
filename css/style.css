@@ -137,12 +137,14 @@ button { -webkit-user-select: none; user-select: none; }
   animation: barSlide 1.8s linear infinite;
 }
 .loader-note {
+  display: none; /* 正常加载时隐藏说明（编辑版 / 纯享版一致），只在加载失败时显示错误提示 */
   margin: 18px 0 0;
   max-width: 34em;
   font-size: 11px;
   line-height: 1.75;
   color: rgba(200, 226, 250, 0.42);
 }
+.loader.is-error .loader-note { display: block; }
 .loader.is-error .loader-bar i { background: #ff8b7a; animation: none; }
 .loader.is-error .loader-mark { color: #ff9d8d; filter: drop-shadow(0 0 20px rgba(255, 120, 100, 0.45)); animation: none; }
 .loader.is-error .loader-mark img { display: none; }

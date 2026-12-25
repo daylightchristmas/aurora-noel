@@ -1,9 +1,9 @@
 {
-  "time": "2026-12-25T04:14:19.758Z",
+  "time": "2026-12-25T05:56:47.007Z",
   "base": "http://127.0.0.1:8137/index.html",
   "metrics": {
-    "readyMs": 3731,
-    "headlessFps": 4
+    "readyMs": 3602,
+    "headlessFps": 4.5
   },
   "passed": 51,
   "total": 51,
@@ -12,7 +12,7 @@
     {
       "name": "A1 首屏加载并进入 ready",
       "ok": true,
-      "detail": "3731 ms"
+      "detail": "3602 ms"
     },
     {
       "name": "A2 默认配置正确",
@@ -22,7 +22,7 @@
     {
       "name": "A3 开场星云 → 自动聚合为树",
       "ok": true,
-      "detail": "scatter=0.01872454591637003"
+      "detail": "scatter=0.019707224196062828"
     },
     {
       "name": "A4 鼠标拖拽旋转视角",
@@ -42,12 +42,12 @@
     {
       "name": "A7 点击按钮 → 粒子散开",
       "ok": true,
-      "detail": "scatter=0.9021862383820145"
+      "detail": "scatter=0.9118072042372599"
     },
     {
       "name": "A8 空格键 → 重新聚合为树",
       "ok": true,
-      "detail": "scatter=0.01752260829535717"
+      "detail": "scatter=0.01756534117540428"
     },
     {
       "name": "A9 定制面板可打开，包含 5 套主题",
@@ -122,12 +122,12 @@
     {
       "name": "A23 点击存图 → 下载 PNG",
       "ok": true,
-      "detail": "daylight-furniture-20261225-121057.png · 1985 KB"
+      "detail": "daylight-furniture-20261225-135318.png · 1982 KB"
     },
     {
       "name": "A24 S 键导出 PNG",
       "ok": true,
-      "detail": "daylight-furniture-20261225-121102.png · 1985 KB"
+      "detail": "daylight-furniture-20261225-135323.png · 1981 KB"
     },
     {
       "name": "A25 生成分享链接（超短 hash：只写非默认字段，中文文案压缩，不再写 v=1 与默认主题/字号/颜色）",
@@ -197,7 +197,7 @@
     {
       "name": "B7 手势不可用时按钮散开仍正常",
       "ok": true,
-      "detail": "scatter=0.8184065395106931"
+      "detail": "scatter=0.818406594986254"
     },
     {
       "name": "C1 移动端粒子数自动降档 + DPR 封顶",
@@ -212,7 +212,7 @@
     {
       "name": "C3 单指拖动旋转",
       "ok": true,
-      "detail": "theta 0.2829 → -0.1596"
+      "detail": "theta 0.282 → -0.1605"
     },
     {
       "name": "C4 双指张开放大（zoom 减小）",
@@ -222,12 +222,12 @@
     {
       "name": "C5 移动端点击散开",
       "ok": true,
-      "detail": "scatter=0.8595958177880956"
+      "detail": "scatter=0.8595522857444908"
     },
     {
       "name": "C6 移动端面板为底部抽屉且不超出视口",
       "ok": true,
-      "detail": "{\"x\":8,\"y\":183.67422485351562,\"width\":374,\"height\":658.3124694824219}"
+      "detail": "{\"x\":8,\"y\":178.34051513671875,\"width\":374,\"height\":658.3125}"
     },
     {
       "name": "C7 移动端面板遮罩显示",

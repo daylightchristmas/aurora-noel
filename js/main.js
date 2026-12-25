@@ -2192,7 +2192,7 @@ async function boot() {
   };
 
   try {
-    status('正在读取你的定制…', 16);
+    status('Reading your customization…', 16);
     try {
       config = await loadConfig();
     } catch (err) {
@@ -2203,14 +2203,6 @@ async function boot() {
       throw err;
     }
     isMobile = detectMobile();
-    if (pureMode) {
-      const note = $('loaderNote');
-      if (note) {
-        note.textContent = shortLinkMode
-          ? '祝福与照片从云端仓库（GitHub）读取一次，其余资源本地托管，不依赖 CDN'
-          : '首屏约 1.5 MB，全部资源本地托管，不依赖 CDN';
-      }
-    }
 
     // 音量
     try {
@@ -2244,7 +2236,7 @@ async function boot() {
     syncGestureButtons();
     setupPurePhotoPreview();
 
-    status('正在编译极光着色器…', 42);
+    status('Compiling the aurora shaders…', 42);
     stage = new AuroraStage($('scene'), {
       theme: THEMES[config.theme],
       isMobile,
@@ -2258,7 +2250,7 @@ async function boot() {
       stage.setPhotos(photos.slice()).catch((err) => console.warn('[photos]', err));
     }
 
-    status('正在点亮圣诞树…', 78);
+    status('Lighting up the Christmas tree…', 78);
     // 开场：先以星云形态散开，再聚合成树
     stage.snapScatter(1);
     scatterState = 1;
@@ -2326,7 +2318,7 @@ async function boot() {
   // 首次渲染两帧后收起加载层
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      status('极光已就绪', 100);
+      status('Aurora is ready', 100);
       const loader = $('loader');
       if (loader) loader.classList.add('done');
       if (window.__AURORA_BOOT__) window.__AURORA_BOOT__.ready = true;
