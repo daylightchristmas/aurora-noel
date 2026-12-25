@@ -23,7 +23,7 @@
 
 | 平台 | 文件 | 适合 | 备注 |
 | --- | --- | --- | --- |
-| 腾讯云 CloudBase 云函数 / SCF | `relay/tencent/index.js` | 同事和客户主要在中国大陆 | 国内访问稳定；需腾讯云账号（微信扫码即可注册，通常需实名），按量计费，免费额度内基本 0 元 |
+| 腾讯云 CloudBase 云函数 / SCF | `relay/tencent/index.js` | 同事和客户主要在中国大陆 | 国内访问稳定；需腾讯云账号（微信扫码即可注册，通常需实名）。**免费体验版不支持 HTTP 网关**（能建路由，但访问默认域名一律返回 `INVALID_ENV`，控制台「测试」报 `Failed to fetch`），需升级个人版（约 ¥19.9/月，体验版云函数执行超时也被锁在 3 秒）或绑已备案自定义域名 |
 | 公司现有网站（PHP 主机） | `relay/php/relay.php` | 公司已有网站 / 虚拟主机且支持 PHP + curl | 最快：上传一个文件、填一次令牌即可 |
 | Cloudflare Worker | `relay/cloudflare/worker.js` | 有 Cloudflare 账号、或有自己的域名可绑到 Cloudflare | 免费、部署最简单；但 `*.workers.dev` 在中国大陆经常打不开，同事若都在国内建议绑自定义域名或改用上面两种 |
 
@@ -33,7 +33,7 @@
 
 ### A. 腾讯云 CloudBase 云函数（推荐国内团队）
 
-1. 打开 <https://console.cloud.tencent.com/cloudbase>（微信扫码登录），按提示开通云开发 CloudBase，新建一个**按量计费**环境（免费额度足够）。
+1. 打开 <https://console.cloud.tencent.com/cloudbase>（微信扫码登录），按提示开通云开发 CloudBase，新建环境（2026 年起体验版需公众号兑换码）。**注意：免费体验版不支持 HTTP 网关**——路由能建、开关能开，但公网访问一律 `INVALID_ENV`；要跑通需在「套餐用量」把环境升级为个人版（限时约 ¥19.9/月，升级后不可退回免费版），或改走其他平台。
 2. 进入环境 → **云函数** → 新建云函数：
    - 函数名称：`aurora-share-relay`
    - 运行环境：**Node.js 18** 或更高
