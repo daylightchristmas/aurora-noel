@@ -433,7 +433,7 @@ async function measureAudio(page, ms = 1500) {
   const ph6Tokens = ph6Raw ? ph6Raw.split('.') : [];
   await page.screenshot({ path: path.join(OUT, '33-pure-share-6-photos.png') });
   check('E20b 6 张高细节照片全部写入纯享链接，整条链接压到 8,000 字符以内（原 4.5 万）',
-    ph6Tokens.length === 6 && ph6Tokens.every((t) => /^[A-Za-z0-9_-]{80,}$/.test(t)) && pure6Url.length <= 8000 && pure6Url.length > 4000 && /含 6 张照片挂饰/.test(pure6Meta) && /超短链接/.test(pure6Meta) && !/未写入/.test(pure6Meta),
+    ph6Tokens.length === 6 && ph6Tokens.every((t) => /^[A-Za-z0-9_-]{80,}$/.test(t)) && pure6Url.length <= 8000 && pure6Url.length > 4000 && /含 6 张照片挂饰/.test(pure6Meta) && /内联链接/.test(pure6Meta) && !/未写入/.test(pure6Meta),
     JSON.stringify({ len: pure6Url.length, tokens: ph6Tokens.map((t) => t.length), meta: pure6Meta }));
   await page.click('#shareClose');
 
@@ -617,6 +617,312 @@ async function measureAudio(page, ms = 1500) {
 
   check('C14 纯享页面全程无 JS 报错', cerrs.length === 0, cerrs.slice(0, 2).join(' | '));
   check('E8 编辑页面全程无 JS 报错', errs.length === 0, errs.slice(0, 2).join(' | '));
+  await ctx.close(); // 关掉前面一直渲染 WebGL 的编辑页，避免软件渲染下抢 CPU 拖慢短链测试
+
+  // ================= 纯享短链（云端：GitHub 公开仓库 daylightchristmas/aurora-shares） =================
+  // 用 Playwright 路由拦截模拟 GitHub 的写入与三条读取通道（raw / jsDelivr / API），可离线、可重复；
+  // 真实网络的写入与读取另外用真实令牌验证（见 README 7.5 末尾「线上短链实测」）。
+  const BASE_HOST = new URL(BASE).host;
+  const SHORT_HOST_PREFIXES = ['api.github.com/repos/daylightchristmas/aurora-shares', 'raw.githubusercontent.com/daylightchristmas/aurora-shares/', 'cdn.jsdelivr.net/gh/daylightchristmas/aurora-shares@main/'];
+  const isShortUrl = (u) => SHORT_HOST_PREFIXES.some((h) => u.startsWith(`https://${h}`));
+  const fmock = { docs: new Map(), reqs: [], puts: {}, deletes: [], raw: 'ok', jsdelivr: 'ok', api: 'ok', push: true, token401: false };
+  const cj = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } });
+  const cort = (route, status, body) => route.fulfill({ status, contentType: 'text/plain; charset=utf-8', body, headers: { 'access-control-allow-origin': '*' } });
+  const installShortRoutes = async (context) => {
+    await context.route((u) => isShortUrl(u.href), async (route) => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const host = url.host, method = req.method();
+      fmock.reqs.push({ host, method, path: url.pathname, auth: req.headers()['authorization'] || '', accept: req.headers()['accept'] || '' });
+      const idm = /\/s\/([A-Za-z0-9]+)\.json$/.exec(url.pathname);
+      const id = idm ? idm[1] : '';
+      if (host === 'api.github.com') {
+        if (method === 'GET' && /\/aurora-shares$/.test(url.pathname)) {
+          if (fmock.token401) return cj(route, 401, { message: 'Bad credentials' });
+          return cj(route, 200, { full_name: 'daylightchristmas/aurora-shares', permissions: { push: fmock.push, pull: true } });
+        }
+        if (method === 'PUT' && id) {
+          const body = JSON.parse(req.postData() || '{}');
+          const text = Buffer.from(String(body.content || ''), 'base64').toString('utf8');
+          fmock.docs.set(id, text);
+          fmock.puts[id] = body;
+          return cj(route, 201, { content: { sha: 'sha-' + id, size: text.length } });
+        }
+        if (method === 'DELETE' && id) {
+          const body = JSON.parse(req.postData() || '{}');
+          fmock.deletes.push({ id, sha: body.sha, branch: body.branch, message: body.message });
+          if (!fmock.docs.has(id)) return cj(route, 404, { message: 'Not Found' });
+          fmock.docs.delete(id);
+          return cj(route, 200, { content: null });
+        }
+        if (method === 'GET' && id) {
+          if (fmock.api === 'fail') return cj(route, 500, { message: 'boom' });
+          if (!fmock.docs.has(id)) return cort(route, 404, '404: Not Found');
+          return cort(route, 200, fmock.docs.get(id));
+        }
+        return cj(route, 404, { message: 'Not Found' });
+      }
+      const mode = host.startsWith('raw') ? fmock.raw : fmock.jsdelivr;
+      if (mode === 'abort') return route.abort('failed');
+      if (mode === 'fail') return cort(route, 500, 'upstream error');
+      if (!idm || !fmock.docs.has(id)) return cort(route, 404, '404: Not Found');
+      return cort(route, 200, fmock.docs.get(id));
+    });
+  };
+
+  const fctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await installShortRoutes(fctx);
+  const fp = await fctx.newPage();
+  const ferrs = [];
+  const fpageerrs = [];
+  fp.on('pageerror', (e) => { fpageerrs.push(String(e)); ferrs.push(String(e)); });
+  fp.on('console', (m) => { if (m.type() === 'error') ferrs.push('[console] ' + m.text()); });
+  await fp.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await fp.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 90000 });
+  await fp.setInputFiles('#inputPhoto', [1, 2, 3, 4, 5, 6].map((i) => path.join(FIX, `photo${i}.jpg`)));
+  await fp.waitForFunction(() => window.__AURORA__.getState().photos === 6, null, { timeout: 90000 });
+  await fp.click('#btnSettings');
+  await fp.waitForSelector('#panel.open');
+  await fp.fill('#inputLine1', '圣诞快乐，阿聪');
+  await fp.fill('#inputTo', 'Elena');
+  await fp.click('.theme-chip[data-theme="rose"]');
+  await fp.selectOption('#selectFont', 'kai');
+  await fp.click('.bgm-chip[data-bgm="waltz"]');
+  await fp.click('#langChips .bgm-chip[data-lang="es"]');
+  await fp.waitForFunction(() => window.__AURORA__.getState().lang === 'es' && window.__AURORA__.getState().bgm === 'waltz', null, { timeout: 8000 });
+  await fp.click('#btnPanelClose');
+  await fp.waitForFunction(() => !document.getElementById('panel').classList.contains('open'));
+  const editUrlF = await fp.evaluate(() => window.__AURORA__.buildShareUrl());
+  await fp.click('#btnShare');
+  await fp.waitForFunction(() => !document.getElementById('shareModal').hidden, null, { timeout: 90000 });
+  await fp.waitForFunction(() => document.getElementById('pureUrl').value.length > 10, null, { timeout: 90000 });
+  const inlineUrlF = await fp.inputValue('#pureUrl');
+  const uiF = await fp.evaluate(() => ({
+    shortInput: !!document.getElementById('shortUrl'), shortVal: document.getElementById('shortUrl').value,
+    createShown: document.getElementById('shortCreate').getBoundingClientRect().width > 0,
+    copyShown: document.getElementById('shortCopy').getBoundingClientRect().width > 0,
+    meta: document.getElementById('shortMeta').textContent,
+    tokenState: document.getElementById('shortTokenState').textContent,
+    revokeHidden: document.getElementById('shortRevoke').hidden,
+    setupOpen: document.getElementById('shortSetup').open,
+    inlineLen: document.getElementById('pureUrl').value.length,
+    inlineMeta: document.getElementById('pureMeta').textContent,
+  }));
+  check('F1 分享弹层：纯享区新增「短链」区（生成 / 复制按钮 + 令牌设置），离线内联版仍在且 ≤ 8,000 字符',
+    uiF.shortInput && uiF.shortVal === '' && uiF.createShown && uiF.copyShown && uiF.revokeHidden && !uiF.setupOpen && uiF.inlineLen <= 8000 && /内联链接/.test(uiF.inlineMeta) && /首次使用短链/.test(uiF.meta) && /未配置令牌/.test(uiF.tokenState),
+    JSON.stringify(uiF));
+
+  fmock.reqs.length = 0;
+  await fp.click('#shortCreate');
+  await fp.waitForTimeout(300);
+  const noTok = await fp.evaluate(() => ({ meta: document.getElementById('shortMeta').textContent, setupOpen: document.getElementById('shortSetup').open, url: document.getElementById('shortUrl').value, disabled: document.getElementById('shortCreate').disabled }));
+  check('F2 未配置令牌时点「生成短链」：不发任何请求，提示并展开令牌设置',
+    fmock.reqs.filter((r) => r.host === 'api.github.com').length === 0 && /还没有配置 GitHub 令牌/.test(noTok.meta) && noTok.setupOpen && noTok.url === '' && !noTok.disabled,
+    JSON.stringify({ noTok, apiReqs: fmock.reqs.length }));
+
+  const GOOD_TOKEN = 'github_pat_Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56';
+  await fp.fill('#shortToken', 'not-a-token');
+  await fp.click('#shortTokenSave');
+  await fp.waitForTimeout(200);
+  const fmtTok = await fp.evaluate(() => ({ state: document.getElementById('shortTokenState').textContent, saved: localStorage.getItem('aurora.share.token') }));
+  check('F3 令牌格式不对：提示格式要求且不保存', /格式不对/.test(fmtTok.state) && !fmtTok.saved, JSON.stringify(fmtTok));
+
+  fmock.token401 = true;
+  await fp.fill('#shortToken', 'github_pat_' + 'B'.repeat(24));
+  await fp.click('#shortTokenSave');
+  await fp.waitForFunction(() => /无效|过期|权限|HTTP|失败|连接/.test(document.getElementById('shortTokenState').textContent), null, { timeout: 8000 });
+  const t401 = await fp.evaluate(() => ({ state: document.getElementById('shortTokenState').textContent, saved: localStorage.getItem('aurora.share.token') }));
+  check('F4 令牌无效（GitHub 401）：提示重新生成且不保存', /无效或已过期/.test(t401.state) && !t401.saved, JSON.stringify(t401));
+  fmock.token401 = false;
+
+  fmock.push = false;
+  await fp.fill('#shortToken', 'github_pat_' + 'C'.repeat(24));
+  await fp.click('#shortTokenSave');
+  await fp.waitForFunction(() => /Read and write|读取但没有写入|无效|HTTP|连接/.test(document.getElementById('shortTokenState').textContent), null, { timeout: 8000 });
+  const tNoPush = await fp.evaluate(() => ({ state: document.getElementById('shortTokenState').textContent, saved: localStorage.getItem('aurora.share.token') }));
+  check('F5 令牌只有读权限：明确提示需 Contents: Read and write，且不保存', /没有写入权限/.test(tNoPush.state) && !tNoPush.saved, JSON.stringify(tNoPush));
+  fmock.push = true;
+
+  await fp.fill('#shortToken', GOOD_TOKEN);
+  await fp.click('#shortTokenSave');
+  await fp.waitForFunction(() => /已连接/.test(document.getElementById('shortTokenState').textContent), null, { timeout: 8000 });
+  const tokOk = await fp.evaluate(() => ({ state: document.getElementById('shortTokenState').textContent, saved: localStorage.getItem('aurora.share.token'), input: document.getElementById('shortToken').value, clearShown: !document.getElementById('shortTokenClear').hidden }));
+  const authReq = fmock.reqs.filter((r) => r.method === 'GET' && /\/aurora-shares$/.test(r.path)).pop();
+  check('F6 校验通过：提示已连接 aurora-shares，令牌只存本机 localStorage（输入框清空、可清除）',
+    /已连接 daylightchristmas\/aurora-shares/.test(tokOk.state) && tokOk.saved === GOOD_TOKEN && tokOk.input === '' && tokOk.clearShown && !!authReq && authReq.auth === `Bearer ${GOOD_TOKEN}`,
+    JSON.stringify({ state: tokOk.state, saved: tokOk.saved ? tokOk.saved.slice(0, 15) + '…' : null, input: tokOk.input, clearShown: tokOk.clearShown }));
+
+  if (await fp.evaluate(() => document.getElementById('shortSetup').open)) await fp.click('#shortSetup summary');
+  await fp.waitForTimeout(150);
+  fmock.reqs.length = 0;
+  await fp.click('#shortCreate');
+  await fp.waitForFunction(() => document.getElementById('shortUrl').value.startsWith('http') || /失败|HTTP|无权|无法/.test(document.getElementById('shortMeta').textContent), null, { timeout: 120000 });
+  const shortUrl = await fp.inputValue('#shortUrl');
+  const shortMeta = await fp.textContent('#shortMeta');
+  const shortRevokeShown = await fp.evaluate(() => !document.getElementById('shortRevoke').hidden);
+  const putReq = fmock.reqs.find((r) => r.method === 'PUT');
+  const shortId = (shortUrl.split('#s=')[1] || '').trim();
+  const baseF = shortUrl.split('#')[0];
+  const putBody = fmock.puts[shortId] || {};
+  const docText = fmock.docs.get(shortId) || '';
+  let doc = null;
+  try { doc = JSON.parse(docText); } catch (err) { /* ignore */ }
+  const photoDims = doc ? await fp.evaluate(async (ps) => {
+    const out = [];
+    for (const u of ps) {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = u; });
+      out.push({ w: img.naturalWidth, h: img.naturalHeight, len: u.length });
+    }
+    return out;
+  }, doc.p) : [];
+  check('F7 生成短链：PUT 到 repos/daylightchristmas/aurora-shares/contents/s/<10 位随机 id>.json（带分支与 base64 内容，Authorization 正确）',
+    !!putReq && /^[A-Za-z0-9]{10}$/.test(shortId) && putReq.path === `/repos/daylightchristmas/aurora-shares/contents/s/${shortId}.json` && putReq.auth === `Bearer ${GOOD_TOKEN}` && putBody.branch === 'main' && /^share: /.test(putBody.message || '') && typeof putBody.content === 'string' && Buffer.from(putBody.content, 'base64').toString('utf8') === docText && shortRevokeShown,
+    JSON.stringify({ shortId, path: putReq && putReq.path, branch: putBody.branch, bytes: docText.length }));
+  check('F8 云端文档内容正确：配置（主题/文字/字体/旋律/语言）与 6 张 420×420 JPEG 照片全部写入（≤ 520 KB）',
+    !!doc && doc.v === 1 && doc.c.theme === 'rose' && doc.c.l1 === '圣诞快乐，阿聪' && doc.c.to === 'Elena' && doc.c.font === 'kai' && doc.c.bgm === 'waltz' && doc.c.lang === 'es'
+    && Array.isArray(doc.p) && doc.p.length === 6 && doc.p.every((u) => /^data:image\/jpeg;base64,/.test(u))
+    && photoDims.length === 6 && photoDims.every((d) => d.w === 420 && d.h === 420) && docText.length <= 520000,
+    JSON.stringify({ c: doc && doc.c, photos: photoDims.map((d) => `${d.w}x${d.h}:${Math.round(d.len / 1024)}K`), bytes: docText.length }));
+  check('F9 短链与编辑链接几乎一样短（…/#s=<id>，≤ 70 字符；比内联纯享链接短两个数量级）',
+    shortUrl === `${baseF}#s=${shortId}` && shortUrl.length <= 70 && shortUrl.length <= editUrlF.length + 5 && /短链 \d+ 字符/.test(shortMeta) && /含 6 张照片挂饰（420px/.test(shortMeta) && /已保存到 daylightchristmas\/aurora-shares/.test(shortMeta),
+    JSON.stringify({ shortUrl, len: shortUrl.length, editLen: editUrlF.length, inlineLen: inlineUrlF.length, meta: shortMeta }));
+  await fp.screenshot({ path: path.join(OUT, '38-pure-share-short.png') });
+
+  // 客户（全新上下文、无令牌、无本机配置）打开短链
+  fmock.reqs.length = 0;
+  const sctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await installShortRoutes(sctx);
+  const sp = await sctx.newPage();
+  const serrs = [];
+  const sreqs = [];
+  sp.on('pageerror', (e) => serrs.push(String(e)));
+  sp.on('console', (m) => { if (m.type() === 'error') serrs.push('[console] ' + m.text()); });
+  sp.on('request', (r) => { try { sreqs.push(new URL(r.url()).host); } catch (e) { /* ignore */ } });
+  await sp.goto(shortUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await sp.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 150000 });
+  await sp.waitForFunction(() => window.__AURORA__.getState().photos === 6 && window.__AURORA__.photoInfo().length === 6, null, { timeout: 40000 });
+  await sp.waitForTimeout(1200);
+  await waitGathered(sp);
+  const cust = await sp.evaluate(() => ({
+    st: window.__AURORA__.getState(),
+    shortMode: window.__AURORA__.shortLinkMode(),
+    eyebrow: document.getElementById('eyebrowText').textContent,
+    scatter: document.getElementById('scatterLabel').textContent,
+    topbar: getComputedStyle(document.querySelector('.topbar')).display,
+    panel: getComputedStyle(document.getElementById('panel')).display,
+    hash: location.hash,
+    savedCfg: localStorage.getItem('aurora.config'),
+    savedToken: localStorage.getItem('aurora.share.token'),
+    info: window.__AURORA__.photoInfo(),
+  }));
+  const rawHits = fmock.reqs.filter((r) => r.host === 'raw.githubusercontent.com');
+  check('F10 客户打开短链：只用 raw 读取一次（无需登录、无令牌），纯享模式还原全部内容与 6 张 420px 照片，页面只连本站与 GitHub',
+    cust.st.pure === true && cust.shortMode === true && cust.st.theme === 'rose' && cust.st.line1 === '圣诞快乐，阿聪' && cust.st.to === 'Elena' && cust.st.font === 'kai' && cust.st.bgm === 'waltz' && cust.st.lang === 'es' && cust.st.photos === 6
+    && cust.info.length === 6 && cust.info.every((q) => q.visible && q.opacity >= 0.45) && cust.eyebrow === 'PARA ELENA · NAVIDAD 2026' && cust.scatter === 'Dispersar las luces'
+    && cust.topbar === 'none' && cust.panel === 'none' && cust.hash === `#s=${shortId}` && cust.savedCfg === null && cust.savedToken === null
+    && rawHits.length === 1 && fmock.reqs.every((r) => r.host === 'raw.githubusercontent.com')
+    && sreqs.every((h) => h === BASE_HOST || h === 'raw.githubusercontent.com') && serrs.length === 0,
+    JSON.stringify({ mode: cust.shortMode, theme: cust.st.theme, photos: cust.st.photos, eyebrow: cust.eyebrow, rawHits: rawHits.length, hosts: [...new Set(sreqs)], errs: serrs.slice(0, 2) }));
+  await sp.screenshot({ path: path.join(OUT, '39-pure-short-customer.png') });
+
+  // 点开挂饰看预览：短链模式下预览图是 420px 高清（内联 6 张版只有 32–80px）
+  const spts = await sp.evaluate(() => ({ pts: window.__AURORA__.photoPoints(), w: window.innerWidth, h: window.innerHeight }));
+  const sHit = spts.pts.filter((q) => q.y > 140 && q.y < spts.h - 160 && q.x > 60 && q.x < spts.w - 60).sort((a, b) => b.r - a.r)[0];
+  let hd = null;
+  if (sHit) {
+    await sp.mouse.click(sHit.x, sHit.y);
+    await sp.waitForFunction(() => !document.getElementById('photoLightbox').hidden, null, { timeout: 6000 }).catch(() => {});
+    hd = await sp.evaluate(() => ({ open: window.__AURORA__.getState().photoPreview, w: document.getElementById('photoLightboxImg').naturalWidth, src: (document.getElementById('photoLightboxImg').getAttribute('src') || '').slice(0, 23) }));
+  }
+  check('F11 短链客户点开照片预览：预览图是 420×420 高清图（data:image/jpeg）', !!sHit && !!hd && hd.open && hd.w === 420 && hd.src === 'data:image/jpeg;base64,', JSON.stringify({ hd, hit: sHit && { r: sHit.r } }));
+  await sctx.close();
+
+  // 恶意 / 损坏的云端文档：文本只当文字显示，非法照片地址被丢弃
+  const evilId = 'EvilDoc123';
+  fmock.docs.set(evilId, JSON.stringify({
+    v: 1,
+    c: { theme: 'rose', l1: '<script>window.__xss=1</script>', l2: '<img src=x onerror="window.__xss=2">', to: '<b>Bob</b>', font: 'serif', size: 50, color: '#eef8ff', bgm: 'waltz', lang: 'en' },
+    p: ['javascript:alert(1)', 'https://evil.example/x.jpg', 'data:image/png;base64,AAAA'],
+    t: 1,
+  }));
+  const ectx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await installShortRoutes(ectx2);
+  const xp = await ectx2.newPage();
+  const xerrs = [];
+  xp.on('pageerror', (e) => xerrs.push(String(e)));
+  xp.on('console', (m) => { if (m.type() === 'error') xerrs.push('[console] ' + m.text()); });
+  await xp.goto(BASE.replace(/index\.html.*$/, '') + `#s=${evilId}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await xp.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 150000 });
+  await xp.waitForTimeout(1500);
+  const evil = await xp.evaluate(() => ({
+    xss: typeof window.__xss,
+    pure: window.__AURORA__.getState().pure,
+    photos: window.__AURORA__.getState().photos,
+    line1: document.getElementById('line1').textContent,
+    line2: document.getElementById('line2').textContent,
+    to: window.__AURORA__.getState().to,
+    injected: document.querySelectorAll('#greeting script, #greeting img, #greeting b').length,
+  }));
+  check('F12 云端文档逐项校验：<script> / <img onerror> 只当文字显示，非法照片地址（javascript: / 外链 / png）全部丢弃',
+    evil.xss === 'undefined' && evil.pure === true && evil.photos === 0 && /<script>/.test(evil.line1) && /<img/.test(evil.line2) && evil.to === '<b>Bob</b>' && evil.injected === 0 && xerrs.length === 0,
+    JSON.stringify({ ...evil, errs: xerrs.slice(0, 2) }));
+  await ectx2.close();
+
+  // raw 不可达 / 报错时自动降级：raw → jsDelivr → GitHub API
+  fmock.raw = 'abort'; fmock.jsdelivr = 'fail'; fmock.api = 'ok';
+  fmock.reqs.length = 0;
+  const fbctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await installShortRoutes(fbctx);
+  const fbp = await fbctx.newPage();
+  await fbp.goto(shortUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await fbp.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().ready, null, { timeout: 150000 });
+  await fbp.waitForTimeout(800);
+  const fb = await fbp.evaluate(() => ({ pure: window.__AURORA__.getState().pure, photos: window.__AURORA__.getState().photos, line1: window.__AURORA__.getState().line1 }));
+  check('F13 raw 打不开时自动降级：raw → jsDelivr → GitHub API 依次重试，第三条通道成功仍能正常打开',
+    fb.pure === true && fb.photos === 6 && fb.line1 === '圣诞快乐，阿聪'
+    && fmock.reqs.map((r) => r.host).join(',') === 'raw.githubusercontent.com,cdn.jsdelivr.net,api.github.com'
+    && /application\/vnd\.github\.raw/.test(fmock.reqs[2].accept),
+    JSON.stringify({ fb, seq: fmock.reqs.map((r) => r.host) }));
+  await fbctx.close();
+  fmock.raw = 'ok'; fmock.jsdelivr = 'ok'; fmock.api = 'ok';
+
+  // 不存在的短链：本地化错误页，不初始化 3D，也不继续试备用通道
+  fmock.reqs.length = 0;
+  const id404 = 'NoSuchId99';
+  const zhctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'zh-CN' });
+  await installShortRoutes(zhctx);
+  const zp = await zhctx.newPage();
+  await zp.goto(BASE.replace(/index\.html.*$/, '') + `#s=${id404}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await zp.waitForFunction(() => window.__AURORA_SHORT_ERROR__, null, { timeout: 30000 }).catch(() => {});
+  const zerr = await zp.evaluate(() => ({ status: document.getElementById('loaderStatus').textContent, note: document.getElementById('loaderNote').textContent, retry: !document.getElementById('loaderRetry').hidden, errClass: /is-error/.test(document.getElementById('loader').className), aurora: typeof window.__AURORA__, lang: document.documentElement.lang }));
+  check('F14 短链不存在 / 已删除：中文错误页 + 重新加载按钮，不初始化 3D，也不再去试备用通道',
+    zerr.status === '这份祝福链接已失效或暂时打不开' && /向发送者索取新的链接/.test(zerr.note) && zerr.retry && zerr.errClass && zerr.aurora === 'undefined' && zerr.lang === 'zh-CN'
+    && fmock.reqs.length === 1 && fmock.reqs[0].host === 'raw.githubusercontent.com',
+    JSON.stringify({ zerr, reqs: fmock.reqs.map((r) => r.host) }));
+  await zhctx.close();
+
+  const enctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' });
+  await installShortRoutes(enctx);
+  const enp = await enctx.newPage();
+  await enp.goto(BASE.replace(/index\.html.*$/, '') + `#s=${id404}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enp.waitForFunction(() => window.__AURORA_SHORT_ERROR__, null, { timeout: 30000 }).catch(() => {});
+  const enErr = await enp.evaluate(() => ({ status: document.getElementById('loaderStatus').textContent, note: document.getElementById('loaderNote').textContent, lang: document.documentElement.lang }));
+  check('F15 失效提示跟随浏览器语言（en-US → 英文）', enErr.status === 'This greeting link is invalid or expired' && /ask the sender for a new link/.test(enErr.note) && enErr.lang === 'en', JSON.stringify(enErr));
+  await enctx.close();
+
+  // 编辑页一键删除云端短链
+  await fp.click('#shortRevoke');
+  await fp.waitForFunction(() => /已删除|失败|HTTP/.test(document.getElementById('shortMeta').textContent), null, { timeout: 15000 });
+  const rev = await fp.evaluate(() => ({ meta: document.getElementById('shortMeta').textContent, url: document.getElementById('shortUrl').value, revokeHidden: document.getElementById('shortRevoke').hidden, shortShare: window.__AURORA__.shortShare(), tokenKept: localStorage.getItem('aurora.share.token') }));
+  const delRec = fmock.deletes.find((d) => d.id === shortId);
+  check('F16 可一键删除云端短链：DELETE contents/s/<id>.json 带 sha 与分支，界面清空、提示已删除、令牌仍保留',
+    !!delRec && delRec.sha === 'sha-' + shortId && delRec.branch === 'main' && !fmock.docs.has(shortId) && rev.url === '' && rev.revokeHidden && rev.shortShare === null && /已删除云端数据/.test(rev.meta) && rev.tokenKept === GOOD_TOKEN,
+    JSON.stringify({ delRec, meta: rev.meta, url: rev.url, revokeHidden: rev.revokeHidden }));
+  check('F17 短链流程全程无 JS 异常（编辑页无未捕获异常与意外控制台错误）',
+    fpageerrs.length === 0 && ferrs.filter((e) => !/Failed to load resource/.test(e)).length === 0,
+    JSON.stringify({ pageerrs: fpageerrs.slice(0, 2), others: ferrs.filter((e) => !/Failed to load resource/.test(e)).slice(0, 2) }));
+  await fctx.close();
 
   await browser.close();
   const passed = results.filter((r) => r.pass).length;

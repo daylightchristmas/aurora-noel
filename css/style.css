@@ -1420,6 +1420,67 @@ kbd {
 .share-sub-note:empty { display: none; }
 .share-block .share-chips { margin-top: 11px; }
 
+/* 分享弹层：纯享短链（首选）+ 令牌设置 + 离线内联版 */
+.share-short-label {
+  margin: 2px 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--accent) 78%, #ffffff);
+}
+.btn-ghost {
+  flex: none;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e6f4ff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.btn-ghost:hover { background: rgba(255, 255, 255, 0.11); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.btn-ghost:disabled, .btn-primary:disabled { opacity: 0.55; cursor: progress; transform: none; filter: none; }
+.share-short-actions { margin-top: 2px; }
+.share-text-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: rgba(255, 176, 176, 0.88);
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.share-text-btn:hover { color: #ffd4d4; }
+.share-short-setup {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  background: rgba(3, 11, 22, 0.35);
+}
+.share-short-setup summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(214, 234, 252, 0.82);
+  list-style: none;
+}
+.share-short-setup summary::-webkit-details-marker { display: none; }
+.share-short-setup summary::before { content: '▸ '; color: var(--muted); }
+.share-short-setup[open] summary::before { content: '▾ '; }
+.share-short-setup code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
+  color: #bfe4ff;
+  word-break: break-word;
+}
+.share-short-setup .share-link-row { margin-top: 10px; }
+
 /* ------------------------------------------------------------ 纯享模式（mode=view）
    客户只看到 3D 场景、祝福文字与照片挂饰：隐藏一切编辑入口，只保留聚散、音乐、语言、手势与照片预览 */
 body.pure .topbar,
@@ -1663,6 +1724,7 @@ body.pure .scatter-btn:hover { opacity: 1; }
   .modal-card h2 { font-size: 23px; }
   .share-link-row { flex-direction: column; }
   .share-link-row .btn-primary { width: 100%; }
+  .share-link-row .btn-ghost { width: 100%; }
 }
 
 @media (max-width: 380px) {

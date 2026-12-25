@@ -10,6 +10,11 @@ import {
 import { AuroraStage } from './stage.js';
 import { GestureController } from './gestures.js';
 import { ChimePlayer } from './chimes.js';
+import {
+  SHARE_OWNER, SHARE_REPO,
+  shareIdFromHash, isShareId, fetchShareDoc, buildShareDoc, makeShareId, uploadShareDoc, deleteShareDoc,
+  getShareToken, setShareToken, clearShareToken, looksLikeGithubToken, checkShareToken, guessPureLang,
+} from './cloud-share.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -35,7 +40,9 @@ let pureMode = false;
 let purePhotos = [];
 let pureLang = 'en'; // 纯享页界面语言：默认英语，客户可在左下角切换（15 种，见 PURE_LANG_ORDER）
 let photoPreviewIndex = -1; // 纯享页当前放大预览的照片下标
-const PURE_URL_MAX = 8000; // 整条纯享链接压到 8,000 字符内（原 4.6 万 → 1/6 左右），客户更容易点开
+let shortShare = null; // 刚生成的云端短链：{ id, sha, url, included }
+let shortLinkMode = false; // 当前页面是否由云端短链打开（#s=<id>）
+const PURE_URL_MAX = 8000; // 离线内联版链接压到 8,000 字符内（原 4.6 万 → 1/6 左右），客户更容易点开
 
 // ------------------------------------------------------------------ 基础工具
 
@@ -79,7 +86,37 @@ function getAudio() {
 
 // ------------------------------------------------------------------ 配置读写
 
-function loadConfig() {
+/** 纯享模式（内联 hash 与云端短链共用）：保留 hash，打上 pure 标记，取照片与界面语言 */
+function applyPurePayload(payload) {
+  pureMode = true;
+  purePhotos = payload.photos;
+  pureLang = PURE_LANGS[payload.config.lang] ? payload.config.lang : 'en';
+  // 客户本次会话里手动切换过的语言优先（仅 sessionStorage，不清也不碰 localStorage）
+  try {
+    const savedLang = sessionStorage.getItem('aurora.lang');
+    if (PURE_LANGS[savedLang]) pureLang = savedLang;
+  } catch (err) { /* 隐私模式可能禁用 sessionStorage */ }
+  document.documentElement.classList.add('pure');
+  if (document.body) document.body.classList.add('pure');
+}
+
+/** 短链打不开（失效 / 被删除 / 断网）时，用浏览器语言给出本地化提示 */
+function showShortLinkError() {
+  const navLang = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+  const L = PURE_LANGS[guessPureLang(navLang)] || PURE_LANGS.en;
+  try { document.documentElement.lang = L.htmlLang; } catch (err) { /* ignore */ }
+  if (typeof window.__auroraFail === 'function') window.__auroraFail(L.errLink);
+  const note = $('loaderNote');
+  if (note) note.textContent = L.errLinkHint;
+  const statusEl = $('loaderStatus');
+  if (statusEl) {
+    statusEl.dir = 'auto';
+    statusEl.lang = L.htmlLang;
+  }
+  window.__AURORA_SHORT_ERROR__ = { id: shareIdFromHash(location.hash) };
+}
+
+async function loadConfig() {
   let saved = null;
   try {
     saved = JSON.parse(localStorage.getItem('aurora.config') || 'null');
@@ -93,21 +130,27 @@ function loadConfig() {
   }
   let cfg = sanitizeConfig(saved || {}, DEFAULT_CONFIG);
 
+  // 云端短链：#s=<id> → 从 GitHub 读取配置与照片（约 420px JPEG），纯享模式渲染
+  const shortId = shareIdFromHash(location.hash);
+  if (shortId) {
+    shortLinkMode = true;
+    const res = await fetchShareDoc(shortId);
+    if (res.ok) {
+      applyPurePayload(res.payload);
+      return res.payload.config;
+    }
+    const err = new Error('short-link-failed');
+    err.auroraLinkError = true;
+    err.reason = res.reason;
+    throw err;
+  }
+
   const payload = decodeSharePayload(location.hash);
   if (payload) {
     cfg = payload.config;
     if (payload.mode === 'view') {
-      // 纯享链接：保留 hash（刷新后仍是个性化页面），并尽早给页面打上纯享标记
-      pureMode = true;
-      purePhotos = payload.photos;
-      pureLang = PURE_LANGS[cfg.lang] ? cfg.lang : 'en';
-      // 客户本次会话里手动切换过的语言优先（仅 sessionStorage，不清也不碰 localStorage）
-      try {
-        const savedLang = sessionStorage.getItem('aurora.lang');
-        if (PURE_LANGS[savedLang]) pureLang = savedLang;
-      } catch (err) { /* 隐私模式可能禁用 sessionStorage */ }
-      document.documentElement.classList.add('pure');
-      if (document.body) document.body.classList.add('pure');
+      // 内联纯享链接：保留 hash（刷新后仍是个性化页面），并尽早给页面打上纯享标记
+      applyPurePayload(payload);
     } else {
       try {
         history.replaceState(null, '', location.pathname + location.search);
@@ -326,9 +369,20 @@ async function openShare() {
     pureMeta.push(`纯享页默认语言 ${PURE_LANGS[config.lang].name}`);
   }
   pureMeta.push(pure.included ? `含 ${pure.included} 张照片挂饰（已按 8,000 字符预算压缩进链接）` : '未含照片挂饰');
-  pureMeta.push(`超短链接 ${pure.url.length.toLocaleString('en-US')} 字符`);
+  pureMeta.push(`内联链接 ${pure.url.length.toLocaleString('en-US')} 字符`);
   if (pure.dropped) pureMeta.push(`有 ${pure.dropped} 张照片因链接过长未写入，建议减少照片后重新生成`);
   $('pureMeta').textContent = pureMeta.join(' · ');
+
+  // 云端短链：每次打开弹层都从空白开始（配置可能已改，旧短链不代表当前内容），令牌状态照实显示
+  shortShare = null;
+  $('shortUrl').value = '';
+  $('shortRevoke').hidden = true;
+  $('shortCopy').textContent = '复制短链';
+  $('shortSetup').open = false;
+  updateShortTokenState();
+  $('shortMeta').textContent = getShareToken()
+    ? '点「生成短链」，把当前配置与照片（约 420px）存到云端，得到约 60 字符的短链。'
+    : '首次使用短链：先在下方「短链设置」里粘贴一次 GitHub 令牌（只保存在本机浏览器）。';
 
   const theme = THEMES[config.theme];
   const font = FONTS[config.font];
@@ -360,6 +414,8 @@ async function openShare() {
 
 function closeShare() {
   $('shareModal').hidden = true;
+  // 令牌输入框不留明文（已保存的令牌仍在 localStorage，只在本机浏览器）
+  try { $('shortToken').value = ''; } catch (err) { /* ignore */ }
 }
 
 /** 分享用站点根地址：去掉 index.html 与查询串（目录地址可直接打开），让链接再短 10 个字符 */
@@ -401,24 +457,49 @@ function loadShareImage(dataUrl) {
   });
 }
 
+/** 把照片居中裁成 S×S 正方形并编码为 JPEG dataURL（链接内嵌与云端短链共用） */
+function drawSquareJpeg(img, S, q) {
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0b1a2c';
+  ctx.fillRect(0, 0, S, S);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const s = Math.max(S / img.naturalWidth, S / img.naturalHeight);
+  const dw = img.naturalWidth * s;
+  const dh = img.naturalHeight * s;
+  ctx.drawImage(img, (S - dw) / 2, (S - dh) / 2, dw, dh);
+  return c.toDataURL('image/jpeg', q);
+}
+
 /** 把照片按指定档位压成正方形 JPEG 并转成可进 hash 的 token */
 function encodeSharePhoto(img, step) {
   const idx = Math.min(step, SHARE_PHOTO_STEPS.length - 1);
   const { size: S, q } = SHARE_PHOTO_STEPS[idx];
   try {
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#0b1a2c';
-    ctx.fillRect(0, 0, S, S);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    const s = Math.max(S / img.naturalWidth, S / img.naturalHeight);
-    const dw = img.naturalWidth * s;
-    const dh = img.naturalHeight * s;
-    ctx.drawImage(img, (S - dw) / 2, (S - dh) / 2, dw, dh);
-    const token = compactPhotoToToken(c.toDataURL('image/jpeg', q));
+    const token = compactPhotoToToken(drawSquareJpeg(img, S, q));
     return token ? { token, step: idx } : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+// 云端短链照片档位：从 420px 高清起，整份文档超过 CLOUD_DOC_MAX 才逐档降最占体积的那张
+const CLOUD_PHOTO_STEPS = [
+  { size: 420, q: 0.82 }, { size: 420, q: 0.74 }, { size: 400, q: 0.68 }, { size: 380, q: 0.62 },
+  { size: 360, q: 0.56 }, { size: 340, q: 0.50 }, { size: 320, q: 0.45 }, { size: 300, q: 0.40 },
+  { size: 280, q: 0.36 }, { size: 256, q: 0.32 },
+];
+const CLOUD_DOC_MAX = 520000; // 云端 JSON 字符上限（GitHub Contents API 单文件约 1 MB，留足余量）
+
+/** 云端短链的照片编码：输出 data:image/jpeg;base64,… 便于直接挂到树上与预览 */
+function encodeCloudPhoto(img, step) {
+  const idx = Math.min(step, CLOUD_PHOTO_STEPS.length - 1);
+  const { size: S, q } = CLOUD_PHOTO_STEPS[idx];
+  try {
+    const url = drawSquareJpeg(img, S, q);
+    return /^data:image\/jpeg;base64,/.test(url) ? { url, step: idx } : null;
   } catch (err) {
     return null;
   }
@@ -466,6 +547,193 @@ async function buildPureShareUrl() {
   const tokens = items.slice(0, keep).map((it) => it.token);
   const url = keep ? `${baseUrl}&ph=${tokens.join('.')}` : baseUrl;
   return { url, included: keep, dropped: urls.length - keep };
+}
+
+// ------------------------------------------------------------------ 纯享短链（云端数据，约 60 字符）
+
+/** 组装云端短链文档：配置 + 照片（420px 起，按整体体积自动降档，6 张全部保留） */
+async function buildCloudDoc() {
+  const urls = photos.slice(0, MAX_PHOTOS);
+  const items = [];
+  for (const url of urls) {
+    const img = await loadShareImage(url);
+    if (!img) continue;
+    const enc = encodeCloudPhoto(img, 0);
+    if (enc) items.push({ img, url: enc.url, step: enc.step });
+  }
+  // 文字字段与 JSON 结构预留 4,000 字符
+  const budget = CLOUD_DOC_MAX - 4000;
+  let total = items.reduce((n, it) => n + it.url.length, 0);
+  while (total > budget) {
+    let pick = -1;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].step >= CLOUD_PHOTO_STEPS.length - 1) continue;
+      if (pick < 0 || items[i].url.length > items[pick].url.length) pick = i;
+    }
+    if (pick < 0) break;
+    const next = encodeCloudPhoto(items[pick].img, items[pick].step + 1);
+    if (!next) break;
+    total += next.url.length - items[pick].url.length;
+    items[pick].url = next.url;
+    items[pick].step = next.step;
+  }
+  const doc = buildShareDoc(config, items.map((it) => it.url));
+  const sizes = items.map((it) => CLOUD_PHOTO_STEPS[it.step].size);
+  const minS = sizes.length ? Math.min(...sizes) : 0;
+  const maxS = sizes.length ? Math.max(...sizes) : 0;
+  return {
+    doc,
+    json: JSON.stringify(doc),
+    included: items.length,
+    photoNote: minS === maxS ? `${maxS}px` : `${minS}–${maxS}px`,
+  };
+}
+
+function uploadErrorText(res) {
+  if (!res) return '上传失败，请稍后重试';
+  if (res.error === 'network') return '无法连接 GitHub，请检查网络后重试';
+  if (res.status === 401) return '令牌无效或已过期（GitHub 401），请重新填写令牌';
+  if (res.status === 403) return '令牌没有写入权限，或 GitHub 暂时限流（403），请稍后重试';
+  if (res.status === 404) return `找不到仓库 ${SHARE_OWNER}/${SHARE_REPO}（404），请确认仓库仍存在且令牌可访问`;
+  if (res.status === 409 || res.status === 422) return `云端写入被拒绝（${res.status}），可能是文档过大或短链 id 冲突，请重试`;
+  return `上传失败（HTTP ${res.status || '?'}）`;
+}
+
+function tokenErrText(r) {
+  if (!r) return '校验失败，请重试';
+  if (r.reason === 'format') return '令牌格式不对：应以 github_pat_ 或 ghp_ 开头（不要带空格或引号）';
+  if (r.reason === 'bad-token') return '令牌无效或已过期（GitHub 401），请重新生成';
+  if (r.reason === 'no-repo') return `令牌无权访问 ${SHARE_OWNER}/${SHARE_REPO}（404）：请确认令牌的 Repository access 包含该仓库`;
+  if (r.reason === 'no-push') return '令牌能读取但没有写入权限：请把该仓库的 Contents 设为 Read and write';
+  if (r.reason === 'network') return '无法连接 GitHub，请检查网络后重试';
+  return `GitHub 返回 HTTP ${r.status || '?'}`;
+}
+
+function updateShortTokenState() {
+  const token = getShareToken();
+  const st = $('shortTokenState');
+  const clr = $('shortTokenClear');
+  if (clr) clr.hidden = !token;
+  if (!st) return;
+  st.textContent = token
+    ? `已配置令牌（尾号 ${token.slice(-4)}，只保存在本机浏览器）`
+    : '未配置令牌：粘贴 GitHub 令牌后点「保存并校验」。';
+}
+
+async function saveShortToken() {
+  const input = $('shortToken');
+  const raw = (input.value || '').trim();
+  const st = $('shortTokenState');
+  const btn = $('shortTokenSave');
+  if (!raw) { st.textContent = '请先粘贴 GitHub 令牌'; try { input.focus(); } catch (err) { /* ignore */ } return; }
+  if (!looksLikeGithubToken(raw)) { st.textContent = tokenErrText({ reason: 'format' }); return; }
+  if (btn.disabled) return;
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '校验中…';
+  st.textContent = '正在向 GitHub 校验令牌…';
+  try {
+    const r = await checkShareToken(raw);
+    if (!r.ok) { st.textContent = tokenErrText(r); return; }
+    if (!setShareToken(raw)) { st.textContent = '浏览器不允许写入 localStorage（隐私模式？），令牌无法保存'; return; }
+    input.value = '';
+    updateShortTokenState();
+    st.textContent = `已连接 ${r.fullName} ✓ 令牌只保存在本机浏览器（尾号 ${raw.slice(-4)}），可以生成短链了`;
+    showToast('短链令牌已保存');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
+}
+
+function forgetShortToken() {
+  clearShareToken();
+  updateShortTokenState();
+  showToast('已清除本机保存的令牌');
+}
+
+async function createShortShare() {
+  const meta = $('shortMeta');
+  const token = getShareToken();
+  if (!token) {
+    meta.textContent = '还没有配置 GitHub 令牌：请先在下方「短链设置」里粘贴一次（只保存在本机浏览器）。';
+    $('shortSetup').open = true;
+    try { $('shortToken').focus(); } catch (err) { /* ignore */ }
+    return;
+  }
+  const btn = $('shortCreate');
+  if (btn.disabled) return;
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '生成中…';
+  meta.textContent = '正在压缩照片并写入云端…';
+  try {
+    const built = await buildCloudDoc();
+    const id = makeShareId();
+    const res = await uploadShareDoc(token, id, built.doc);
+    if (!res.ok) {
+      meta.textContent = uploadErrorText(res);
+      showToast('短链生成失败');
+      return;
+    }
+    const url = `${shareBaseUrl()}#s=${id}`;
+    shortShare = { id, sha: res.sha || '', url, included: built.included };
+    $('shortUrl').value = url;
+    $('shortRevoke').hidden = false;
+    const kb = Math.max(1, Math.round(built.json.length / 1024));
+    meta.textContent = `短链 ${url.length} 字符 · ${built.included ? `含 ${built.included} 张照片挂饰（${built.photoNote}，约 ${kb} KB）` : '不含照片'} · 已保存到 ${SHARE_OWNER}/${SHARE_REPO}`;
+    showToast('短链已生成 · 点「复制短链」发给客户');
+  } catch (err) {
+    meta.textContent = `生成失败：${(err && err.message) || '未知错误'}`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
+}
+
+async function copyShortUrl() {
+  const input = $('shortUrl');
+  if (!input.value) {
+    showToast('请先点「生成短链」');
+    return;
+  }
+  const ok = await copyToClipboard('shortUrl');
+  if (ok) {
+    showToast('短链已复制 · 客户打开时联网读取照片');
+    flashButton('shortCopy', '已复制 ✓', '复制短链');
+  } else {
+    showToast('自动复制失败，请全选输入框内容后按 Ctrl / Cmd + C 手动复制');
+  }
+}
+
+async function revokeShortShare() {
+  if (!shortShare) return;
+  const token = getShareToken();
+  const meta = $('shortMeta');
+  if (!token) {
+    meta.textContent = '需要先配置令牌才能删除云端短链。';
+    $('shortSetup').open = true;
+    return;
+  }
+  const btn = $('shortRevoke');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  meta.textContent = '正在删除云端短链…';
+  try {
+    const res = await deleteShareDoc(token, shortShare.id, shortShare.sha);
+    if (res.ok) {
+      $('shortUrl').value = '';
+      $('shortRevoke').hidden = true;
+      shortShare = null;
+      meta.textContent = '已删除云端数据（CDN 缓存一般几分钟内失效），这条短链已不可再用。';
+      showToast('已删除云端短链');
+    } else {
+      meta.textContent = uploadErrorText(res);
+      showToast('删除失败');
+    }
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function copyToClipboard(inputId) {
@@ -1669,6 +1937,21 @@ function bindEvents() {
   $('shareUrl').addEventListener('focus', (e) => {
     try { e.target.select(); } catch (err) { /* ignore */ }
   });
+  // 纯享短链：生成 / 复制 / 删除云端数据 / 令牌保存与清除
+  $('shortCreate').addEventListener('click', createShortShare);
+  $('shortCopy').addEventListener('click', copyShortUrl);
+  $('shortRevoke').addEventListener('click', revokeShortShare);
+  $('shortTokenSave').addEventListener('click', saveShortToken);
+  $('shortTokenClear').addEventListener('click', forgetShortToken);
+  $('shortUrl').addEventListener('focus', (e) => {
+    try { e.target.select(); } catch (err) { /* ignore */ }
+  });
+  $('shortToken').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      saveShortToken();
+    }
+  });
 
   // 点击面板外关闭（移动端与桌面一致）
   document.addEventListener('pointerdown', (e) => {
@@ -1783,18 +2066,30 @@ function bindBrandLogoFallback() {
   });
 }
 
-function boot() {
+async function boot() {
   const status = (text, pct) => {
     if (typeof window.__auroraStatus === 'function') window.__auroraStatus(text, pct);
   };
 
   try {
     status('正在读取你的定制…', 16);
-    config = loadConfig();
+    try {
+      config = await loadConfig();
+    } catch (err) {
+      if (err && err.auroraLinkError) {
+        showShortLinkError();
+        return;
+      }
+      throw err;
+    }
     isMobile = detectMobile();
     if (pureMode) {
       const note = $('loaderNote');
-      if (note) note.textContent = '首屏约 1.5 MB，全部资源本地托管，不依赖 CDN';
+      if (note) {
+        note.textContent = shortLinkMode
+          ? '祝福与照片从云端仓库（GitHub）读取一次，其余资源本地托管，不依赖 CDN'
+          : '首屏约 1.5 MB，全部资源本地托管，不依赖 CDN';
+      }
     }
 
     // 音量
@@ -1896,6 +2191,9 @@ function boot() {
     savePNG,
     buildShareUrl,
     buildPureShareUrl,
+    shortShare: () => (shortShare ? { ...shortShare } : null),
+    shortLinkMode: () => shortLinkMode,
+    createShortShare,
   };
 
   // 首次渲染两帧后收起加载层

@@ -278,6 +278,7 @@ export const BGM_ORDER = ['snowfall', 'waltz', 'sleigh'];
 // 只翻译界面按钮、手势提示、照片预览提示与眉题（FOR … · CHRISTMAS 2026）；
 // 两行祝福由业务自己填写，不做机器翻译。
 const photoKeys = (alt, hint, close) => ({ photoAlt: alt, photoHint: hint, photoClose: close });
+const errKeys = (title, hint) => ({ errLink: title, errLinkHint: hint });
 
 export const PURE_LANGS = {
   en: {
@@ -293,6 +294,7 @@ export const PURE_LANGS = {
     gErrCam: 'Camera permission denied or unavailable', gErrModel: 'Could not load gesture model',
     gErrRuntime: 'Gesture recognition interrupted', gFail: 'Could not start gesture control',
     ...photoKeys('Photo gift', 'Tap anywhere to close', 'Close photo preview'),
+    ...errKeys('This greeting link is invalid or expired', 'Check your connection and try again, or ask the sender for a new link'),
   },
   zh: {
     id: 'zh', name: '简体中文', short: '中文', htmlLang: 'zh-CN',
@@ -307,6 +309,7 @@ export const PURE_LANGS = {
     gErrCam: '摄像头权限被拒绝或不可用', gErrModel: '手势识别模型加载失败',
     gErrRuntime: '手势识别中断', gFail: '手势启动失败',
     ...photoKeys('照片礼物', '点击任意位置关闭', '关闭照片预览'),
+    ...errKeys('这份祝福链接已失效或暂时打不开', '请检查网络后重试，或向发送者索取新的链接'),
   },
   'zh-Hant': {
     id: 'zh-Hant', name: '繁體中文', short: '繁中', htmlLang: 'zh-Hant',
@@ -321,6 +324,7 @@ export const PURE_LANGS = {
     gErrCam: '鏡頭權限被拒絕或不可用', gErrModel: '手勢辨識模型載入失敗',
     gErrRuntime: '手勢辨識中斷', gFail: '手勢啟動失敗',
     ...photoKeys('照片禮物', '點擊任意位置關閉', '關閉照片預覽'),
+    ...errKeys('這份祝福連結已失效或暫時打不開', '請檢查網路後重試，或向發送者索取新的連結'),
   },
   ja: {
     id: 'ja', name: '日本語', short: 'JA', htmlLang: 'ja',
@@ -335,6 +339,7 @@ export const PURE_LANGS = {
     gErrCam: 'カメラの許可が拒否されたか利用できません', gErrModel: 'ジェスチャーモデルを読み込めませんでした',
     gErrRuntime: 'ジェスチャー認識が中断されました', gFail: 'ジェスチャーを開始できません',
     ...photoKeys('フォトギフト', 'どこでもタップして閉じる', '写真プレビューを閉じる'),
+    ...errKeys('このリンクは無効か、現在開けません', '通信状況を確認して再試行するか、送信者に新しいリンクを依頼してください'),
   },
   vi: {
     id: 'vi', name: 'Tiếng Việt', short: 'VI', htmlLang: 'vi',
@@ -349,6 +354,7 @@ export const PURE_LANGS = {
     gErrCam: 'Quyền camera bị từ chối hoặc không khả dụng', gErrModel: 'Không tải được mô hình cử chỉ',
     gErrRuntime: 'Nhận diện cử chỉ bị gián đoạn', gFail: 'Không thể bật điều khiển cử chỉ',
     ...photoKeys('Quà ảnh', 'Chạm bất kỳ đâu để đóng', 'Đóng xem ảnh'),
+    ...errKeys('Liên kết này không hợp lệ hoặc tạm thời không mở được', 'Kiểm tra kết nối và thử lại, hoặc xin người gửi liên kết mới'),
   },
   fil: {
     id: 'fil', name: 'Filipino', short: 'FIL', htmlLang: 'fil',
@@ -363,6 +369,7 @@ export const PURE_LANGS = {
     gErrCam: 'Tinanggihan o hindi available ang camera', gErrModel: 'Hindi ma-load ang gesture model',
     gErrRuntime: 'Naantala ang gesture recognition', gFail: 'Hindi masimulan ang gesture control',
     ...photoKeys('Regalo na larawan', 'I-tap kahit saan upang isara', 'Isara ang preview ng larawan'),
+    ...errKeys('Hindi valid o hindi mabuksan ngayon ang link na ito', 'Suriin ang koneksyon at subukang muli, o humingi ng bagong link sa nagpadala'),
   },
   es: {
     id: 'es', name: 'Español', short: 'ES', htmlLang: 'es',
@@ -377,6 +384,7 @@ export const PURE_LANGS = {
     gErrCam: 'Permiso de cámara denegado o no disponible', gErrModel: 'No se pudo cargar el modelo de gestos',
     gErrRuntime: 'Reconocimiento de gestos interrumpido', gFail: 'No se pudo iniciar el control por gestos',
     ...photoKeys('Regalo con foto', 'Toca en cualquier lugar para cerrar', 'Cerrar vista de foto'),
+    ...errKeys('Este enlace no es válido o no se puede abrir ahora', 'Revisa tu conexión e inténtalo de nuevo, o pide un enlace nuevo a quien te lo envió'),
   },
   it: {
     id: 'it', name: 'Italiano', short: 'IT', htmlLang: 'it',
@@ -391,6 +399,7 @@ export const PURE_LANGS = {
     gErrCam: 'Permesso fotocamera negato o non disponibile', gErrModel: 'Impossibile caricare il modello gesti',
     gErrRuntime: 'Riconoscimento gesti interrotto', gFail: 'Impossibile avviare il controllo gesti',
     ...photoKeys('Regalo con foto', 'Tocca ovunque per chiudere', 'Chiudi anteprima foto'),
+    ...errKeys('Questo link non è valido o al momento non si apre', 'Controlla la connessione e riprova, oppure chiedi un nuovo link a chi te l’ha inviato'),
   },
   fr: {
     id: 'fr', name: 'Français', short: 'FR', htmlLang: 'fr',
@@ -405,6 +414,7 @@ export const PURE_LANGS = {
     gErrCam: 'Accès caméra refusé ou indisponible', gErrModel: 'Échec du chargement du modèle de gestes',
     gErrRuntime: 'Reconnaissance des gestes interrompue', gFail: 'Impossible de démarrer le contrôle par gestes',
     ...photoKeys('Cadeau photo', "Touchez n'importe où pour fermer", "Fermer l'aperçu de la photo"),
+    ...errKeys('Ce lien est invalide ou ne s’ouvre pas pour le moment', 'Vérifiez votre connexion et réessayez, ou demandez un nouveau lien à l’expéditeur'),
   },
   de: {
     id: 'de', name: 'Deutsch', short: 'DE', htmlLang: 'de',
@@ -419,6 +429,7 @@ export const PURE_LANGS = {
     gErrCam: 'Kamerazugriff verweigert oder nicht verfügbar', gErrModel: 'Gestenerkennungsmodell konnte nicht geladen werden',
     gErrRuntime: 'Gestenerkennung unterbrochen', gFail: 'Gestenerkennung konnte nicht gestartet werden',
     ...photoKeys('Foto-Geschenk', 'Zum Schließen tippen', 'Foto-Vorschau schließen'),
+    ...errKeys('Dieser Link ist ungültig oder gerade nicht erreichbar', 'Prüfe deine Verbindung und versuche es erneut oder bitte den Absender um einen neuen Link'),
   },
   pt: {
     id: 'pt', name: 'Português', short: 'PT', htmlLang: 'pt',
@@ -433,6 +444,7 @@ export const PURE_LANGS = {
     gErrCam: 'Permissão de câmera negada ou indisponível', gErrModel: 'Falha ao carregar o modelo de gestos',
     gErrRuntime: 'Reconhecimento de gestos interrompido', gFail: 'Não foi possível iniciar o controle por gestos',
     ...photoKeys('Presente com foto', 'Toque em qualquer lugar para fechar', 'Fechar prévia da foto'),
+    ...errKeys('Este link é inválido ou não abre no momento', 'Verifique sua conexão e tente novamente, ou peça um novo link a quem enviou'),
   },
   nl: {
     id: 'nl', name: 'Nederlands', short: 'NL', htmlLang: 'nl',
@@ -447,6 +459,7 @@ export const PURE_LANGS = {
     gErrCam: 'Cameratoegang geweigerd of niet beschikbaar', gErrModel: 'Kan gebarenmodel niet laden',
     gErrRuntime: 'Gebaarherkenning onderbroken', gFail: 'Kan gebaarbeheer niet starten',
     ...photoKeys('Fotocadeau', 'Tik ergens om te sluiten', 'Fotovoorbeeld sluiten'),
+    ...errKeys('Deze link is ongeldig of werkt nu niet', 'Controleer je verbinding en probeer het opnieuw, of vraag de afzender om een nieuwe link'),
   },
   pl: {
     id: 'pl', name: 'Polski', short: 'PL', htmlLang: 'pl',
@@ -461,6 +474,7 @@ export const PURE_LANGS = {
     gErrCam: 'Dostęp do kamery odrzucony lub niedostępny', gErrModel: 'Nie udało się wczytać modelu gestów',
     gErrRuntime: 'Rozpoznawanie gestów przerwane', gFail: 'Nie udało się uruchomić sterowania gestami',
     ...photoKeys('Prezent ze zdjęciem', 'Dotknij w dowolnym miejscu, aby zamknąć', 'Zamknij podgląd zdjęcia'),
+    ...errKeys('Ten link jest nieprawidłowy lub chwilowo nie działa', 'Sprawdź połączenie i spróbuj ponownie albo poproś nadawcę o nowy link'),
   },
   ru: {
     id: 'ru', name: 'Русский', short: 'RU', htmlLang: 'ru',
@@ -475,6 +489,7 @@ export const PURE_LANGS = {
     gErrCam: 'Доступ к камере запрещён или недоступен', gErrModel: 'Не удалось загрузить модель жестов',
     gErrRuntime: 'Распознавание жестов прервано', gFail: 'Не удалось запустить управление жестами',
     ...photoKeys('Фотоподарок', 'Нажмите в любом месте, чтобы закрыть', 'Закрыть просмотр фото'),
+    ...errKeys('Эта ссылка недействительна или сейчас не открывается', 'Проверьте соединение и попробуйте снова или попросите отправителя прислать новую ссылку'),
   },
   ar: {
     id: 'ar', name: 'العربية', short: 'AR', htmlLang: 'ar',
@@ -489,6 +504,7 @@ export const PURE_LANGS = {
     gErrCam: 'تم رفض إذن الكاميرا أو أنها غير متاحة', gErrModel: 'تعذّر تحميل نموذج الإيماءات',
     gErrRuntime: 'انقطع التعرّف على الإيماءات', gFail: 'تعذّر تشغيل التحكم بالإيماءات',
     ...photoKeys('هدية صورة', 'اضغط في أي مكان للإغلاق', 'إغلاق معاينة الصورة'),
+    ...errKeys('هذا الرابط غير صالح أو يتعذر فتحه الآن', 'تحقق من الاتصال وحاول مرة أخرى، أو اطلب من المرسل رابطًا جديدًا'),
   },
 };
 export const PURE_LANG_ORDER = ['en', 'zh', 'zh-Hant', 'ja', 'vi', 'fil', 'es', 'it', 'fr', 'de', 'pt', 'nl', 'pl', 'ru', 'ar'];
@@ -621,6 +637,9 @@ export function decodeSharePayload(hash) {
   if (!hash || hash.length < 2) return null;
   try {
     const p = new URLSearchParams(hash.replace(/^#/, ''));
+    // 认不出任何已知字段（例如手误的 #s=ab 或随便敲的片段）→ 整条忽略，不覆盖本机配置
+    const KNOWN_KEYS = ['v', 'theme', 'l1', 'l2', 'to', 'font', 'size', 'color', 'bgm', 'lang', 'mode', 'ph'];
+    if (!KNOWN_KEYS.some((k) => p.has(k))) return null;
     const theme = p.get('theme') || DEFAULT_CONFIG.theme;
     if (!THEMES[theme]) return null;
     const raw = {

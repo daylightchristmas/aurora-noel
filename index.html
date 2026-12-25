@@ -261,12 +261,32 @@
             <h3>纯享版 <span class="share-tag">发给客户</span></h3>
             <p class="share-block-desc">客户打开后只有 <strong>3D 圣诞树、两行祝福、照片挂饰与内置背景音乐</strong>：可拖动旋转、双指 / 滚轮缩放、点底部按钮或空格让粒子散开与聚合，<strong>点树上的照片挂饰可放大预览</strong>；左上角是品牌 LOGO，<strong>右上角两个小圆钮</strong>分别是音乐开关（斜杠＝静音中）与手势互动（张开手掌散开、握拳聚合，按需授权摄像头，画面只在本机分析），不挡圣诞树。没有任何编辑、分享、存图入口，也改不了文字、主题与字体。</p>
           </div>
+          <p class="share-short-label">首选 · 短链（约 60 字符，含 420px 高清照片；客户打开时联网读取一次）</p>
           <div class="share-link-row">
-            <input id="pureUrl" type="text" readonly aria-label="纯享版链接">
-            <button id="pureCopy" class="btn-primary" type="button">复制纯享链接</button>
+            <input id="shortUrl" type="text" readonly placeholder="点右侧「生成短链」" aria-label="纯享短链">
+            <button id="shortCreate" class="btn-primary" type="button">生成短链</button>
+            <button id="shortCopy" class="btn-ghost" type="button">复制短链</button>
+          </div>
+          <p class="share-sub-note" id="shortMeta"></p>
+          <p class="share-sub-note share-short-actions"><button id="shortRevoke" class="share-text-btn" type="button" hidden>删除这条云端短链</button></p>
+          <details class="share-short-setup" id="shortSetup">
+            <summary>短链设置（GitHub 令牌）</summary>
+            <p class="share-sub-note">短链会把当前配置与照片（约 420px JPEG，比内联版清晰得多）写成公开仓库 <code>daylightchristmas/aurora-shares</code> 里一个 10 位随机 id 的 JSON（不列目录、无法枚举），客户打开短链时直接从该仓库读取一次，照片不再塞进链接。写入需要一个只对这个仓库有 <strong>Contents: Read and write</strong> 权限的 GitHub fine-grained token：GitHub 右上角头像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token，Repository access 选 <code>Only select repositories → aurora-shares</code>，Permissions → Repository permissions → Contents 选 <strong>Read and write</strong>，生成后粘贴到这里保存。令牌只保存在本机浏览器（localStorage），不写进链接、代码或云端数据。</p>
+            <div class="share-link-row">
+              <input id="shortToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_… 或 ghp_…" aria-label="GitHub 令牌">
+              <button id="shortTokenSave" class="btn-primary" type="button">保存并校验</button>
+              <button id="shortTokenClear" class="btn-ghost" type="button" hidden>清除令牌</button>
+            </div>
+            <p class="share-sub-note" id="shortTokenState"></p>
+          </details>
+
+          <p class="share-short-label">或：离线内联版（不联网，整条 ≤ 8,000 字符，照片会被压得很小）</p>
+          <div class="share-link-row">
+            <input id="pureUrl" type="text" readonly aria-label="纯享版内联链接">
+            <button id="pureCopy" class="btn-ghost" type="button">复制纯享链接</button>
           </div>
           <p class="share-sub-note" id="pureMeta"></p>
-          <p class="share-sub-note">内置旋律随链接带走（客户首次触碰画面自动响起，右上角音符可静音，或选「无音乐」）；上传的音频文件只在本机播放、不入链接。为把链接压到最短（整条 ≤ 8,000 字符，照片按预算自动逐档压缩，6 张全部保留），纯享链接默认不带照片以外的任何冗余参数，请整段复制，不要手动截断。</p>
+          <p class="share-sub-note">内置旋律随链接带走（客户首次触碰画面自动响起，右上角音符可静音，或选「无音乐」）；上传的音频文件只在本机播放、不入链接。内联版为把链接压到最短（整条 ≤ 8,000 字符，照片按预算自动逐档压缩，6 张全部保留，但只剩 32–80px），默认不带照片以外的任何冗余参数，请整段复制，不要手动截断。</p>
           <p class="share-sub-note">纯享页按钮文案默认<strong>英语</strong>，客户可在左下角切换 15 种语言（English / 简体中文 / 繁體中文 / 日本語 / Tiếng Việt / Filipino / Español / Italiano / Français / Deutsch / Português / Nederlands / Polski / Русский / العربية）；想换默认语言，在「定制 → 纯享页语言」里选（链接会带上 lang 参数）。</p>
         </section>
 
@@ -282,7 +302,7 @@
           <div class="share-chips" id="shareChips"></div>
         </section>
 
-        <p class="privacy-note modal-note"><span aria-hidden="true">🔒</span> 照片文件与上传的音频不会随分享链接同步：纯享版仅把压缩后的照片与内置合成旋律写进链接本身（不经过任何服务器，不含音频文件）；编辑版只带文字与内置旋律 id；两者都不包含上传的音频、摄像头画面或网络上传。</p>
+        <p class="privacy-note modal-note"><span aria-hidden="true">🔒</span> 照片文件与上传的音频不会随分享链接同步：<strong>短链</strong>会把当前配置与压缩后的照片（约 420px JPEG）写到公开仓库 <code>daylightchristmas/aurora-shares</code> 的随机 id 文件里（客户打开时从 GitHub 读取一次，可在上方删除，不经过其他任何服务器）；<strong>离线内联版</strong>把照片压得很小写进链接本身（不经过任何服务器）；<strong>编辑版</strong>只带文字与内置旋律 id；两者都不包含上传的音频、摄像头画面或网络上传。</p>
       </div>
     </div>
 
