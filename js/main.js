@@ -2302,7 +2302,7 @@ async function boot() {
     buildLangChips();
     bindEvents();
     if (setupLinkApplied) {
-      showToast(`已在本机保存短链令牌（尾号 ${setupLinkApplied.slice(-4)}），之后可直接点「生成链接」`, 5200);
+      showToast('已保存');
       updateShortTokenState();
     }
     syncInputsFromConfig();
