@@ -1753,19 +1753,19 @@ body.pure .scatter-btn:hover { opacity: 1; }
 
 /* ------------------------------------------------------------ 纯享页手势：隐藏摄像头画面 + 状态提示 + 玩法指引 */
 
-/* 纯享模式：不显示摄像头实时画面（视频仍在 DOM 里解码供手势识别，只是缩成 1px 透明不可见） */
+/* 纯享模式：不显示摄像头实时画面（视频仍在 DOM 里正常解码供手势识别，只是几乎全透明、不可见） */
 body.pure .gesture-zone .gesture-card {
   position: absolute;
   left: 0;
   top: 0;
-  width: 1px;
-  height: 1px;
+  width: 160px;
+  height: 120px;
   padding: 0;
   margin: 0;
   border: 0;
   border-radius: 0;
   overflow: hidden;
-  opacity: 0;
+  opacity: 0.01;
   pointer-events: none;
   box-shadow: none;
   -webkit-backdrop-filter: none;

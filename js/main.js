@@ -6,10 +6,10 @@ import {
   BGM_TRACKS, BGM_ORDER, PURE_LANGS, PURE_LANG_ORDER,
   MAX_PHOTOS, MAX_LEN,
   sanitizeConfig, encodeShareConfig, decodeSharePayload, compactPhotoToToken, hexToRgba, normalizeHex, clamp,
-} from './config.js';
+} from './config.js?v=20261225b';
 import { AuroraStage } from './stage.js';
-import { GestureController } from './gestures.js';
-import { GestureGuide } from './gesture-guide.js';
+import { GestureController } from './gestures.js?v=20261225b';
+import { GestureGuide } from './gesture-guide.js?v=20261225b';
 import { ChimePlayer } from './chimes.js';
 import {
   SHARE_OWNER, SHARE_REPO,
@@ -28,6 +28,8 @@ let photos = [];
 let music = null; // { name, blob, url }
 let gesture = null;
 let gestureOn = false;
+let gestureLastState = ''; // 最近一次手势识别结果（用于判断是否需要提示“未检测到手”）
+let gestureRecognized = false; // 本次开启后是否至少识别到过一次有效手势
 let gestureGuide = null; // 纯享页手势玩法指引弹窗（3D 粒子模拟动画）
 let audio = null;
 let chime = null; // ChimePlayer：现场合成内置旋律（按需创建，首次播放必须在用户手势里）
@@ -1778,15 +1780,26 @@ function gestureErrorText(err) {
 
 function onGestureState(state) {
   if (!gestureOn) return;
+  gestureLastState = state;
   const card = $('gestureCard');
   if (card.hidden) card.hidden = false;
 
   if (state === 'open') {
-    setGestureBadge(gestureMsg('gOpen', '拇指食指张开（比 7）· 变 LOGO'), 'open');
-    if (scatterState !== 1) setScatterState(1);
+    const msg = gestureMsg('gOpen', '拇指食指张开（比 7）· 变 LOGO');
+    setGestureBadge(msg, 'open');
+    gestureRecognized = true;
+    if (scatterState !== 1) {
+      setScatterState(1);
+      showToast((pureMode ? '' : '已识别 · ') + msg, 1500);
+    }
   } else if (state === 'fist') {
-    setGestureBadge(gestureMsg('gFist', '🤏 捏合 · 变树'), 'fist');
-    if (scatterState !== 0) setScatterState(0);
+    const msg = gestureMsg('gFist', '🤏 捏合 · 变树');
+    setGestureBadge(msg, 'fist');
+    gestureRecognized = true;
+    if (scatterState !== 0) {
+      setScatterState(0);
+      showToast((pureMode ? '' : '已识别 · ') + msg, 1500);
+    }
   } else if (state === 'unclear') {
     setGestureBadge(gestureMsg('gUnclear', '识别中 · 请正对镜头捏合或张开拇指食指（比 7）'), 'idle');
   } else if (state === 'nohand') {
@@ -1805,6 +1818,11 @@ function ensureGesture() {
       if (!gestureOn) return;
       setGestureBadge(gestureMsg('gNoHand', '把一只手掌放进画面'), 'idle');
       showToast(pureMode ? pureDict().gReady : '手势识别已开启 · 捏合变树，比 7 变 LOGO', 3200);
+      // 相机已开但一直没识别到手势时，提醒一次（不常驻，不挡画面）
+      setTimeout(() => {
+        if (!gestureOn || gestureRecognized) return;
+        showToast(gestureMsg('gNoHand', '未检测到手 · 把手放到前置镜头前，光线亮一些'), 3400);
+      }, 6500);
     },
     onError: (err) => {
       console.warn('[gesture]', err);
@@ -1821,6 +1839,8 @@ function ensureGesture() {
 function startGesture() {
   if (gestureOn) return;
   gestureOn = true;
+  gestureLastState = '';
+  gestureRecognized = false;
   $('gestureCard').hidden = false;
   setGesturePillVisible(false);
   syncGestureButtons();
