@@ -556,7 +556,7 @@ async function measureAudio(page, ms = 1500) {
     const r = b.getBoundingClientRect();
     return { shown: r.width > 0, label: document.getElementById('pureGestureLabel').textContent, pressed: b.getAttribute('aria-pressed'), cardHidden: document.getElementById('gestureCard').hidden, tip: document.getElementById('gestureTip').textContent };
   });
-  check('C39 纯享页有专属手势按钮（默认英文 Hand Gesture，手势卡片未开启时隐藏）', g0.shown && g0.label === 'Hand Gesture' && g0.pressed === 'false' && g0.cardHidden === true && /Open palm/.test(g0.tip), JSON.stringify(g0));
+  check('C39 纯享页有专属手势按钮（默认英文 Hand Gesture，手势卡片未开启时隐藏）', g0.shown && g0.label === 'Hand Gesture' && g0.pressed === 'false' && g0.cardHidden === true && /Pinch/.test(g0.tip), JSON.stringify(g0));
   await sixp.click('#pureGesture');
   await sixp.waitForFunction(() => window.__AURORA__.getState().gestureOn === true, null, { timeout: 6000 }).catch(() => {});
   await sixp.waitForTimeout(500);
@@ -585,7 +585,7 @@ async function measureAudio(page, ms = 1500) {
   const g3 = await sixp.evaluate(() => ({ on: window.__AURORA__.getState().gestureOn, label: document.getElementById('pureGestureLabel').textContent, cardHidden: document.getElementById('gestureCard').hidden, pressed: document.getElementById('pureGesture').getAttribute('aria-pressed') }));
   check('C42 再次点击可关闭手势（摄像头释放、卡片隐藏、按钮恢复 Hand Gesture）', g3.on === false && g3.label === 'Hand Gesture' && g3.cardHidden === true && g3.pressed === 'false', JSON.stringify(g3));
 
-  // 纯享页手势玩法指引：问号打开后动画持续播放；点击「握拳 / 张开手掌」步骤可跳到对应演示
+  // 纯享页手势玩法指引：问号打开后动画持续播放；点击「捏合 / 比 7」步骤可跳到对应演示
   await sixp.click('#pureGestureHelp');
   await sixp.waitForTimeout(350);
   const gd0 = await sixp.evaluate(() => ({ open: !document.getElementById('gestureGuide').hidden, w: document.getElementById('gestureGuideCanvas').width }));
@@ -596,11 +596,11 @@ async function measureAudio(page, ms = 1500) {
   await sixp.click('.gg-step-fist');
   await sixp.waitForTimeout(220);
   const gdF = await sixp.evaluate(() => ({ fist: document.querySelector('.gg-step-fist').classList.contains('is-active'), open: document.querySelector('.gg-step-open').classList.contains('is-active') }));
-  check('C48 点击「握拳 · 聚合」步骤立即切到聚合演示', gdF.fist && !gdF.open, JSON.stringify(gdF));
+  check('C48 点击「捏合 · 变树」步骤立即切到聚合成树演示', gdF.fist && !gdF.open, JSON.stringify(gdF));
   await sixp.click('.gg-step-open');
   await sixp.waitForTimeout(220);
   const gdO = await sixp.evaluate(() => document.querySelector('.gg-step-open').classList.contains('is-active'));
-  check('C49 点击「张开手掌 · 散开」步骤立即切到散开演示', gdO, 'openActive=' + gdO);
+  check('C49 点击「比 7 · 变 LOGO」步骤立即切到散开演示', gdO, 'openActive=' + gdO);
   await sixp.click('#gestureGuideClose');
   await sixp.waitForTimeout(200);
   check('C50 指引可通过 × 关闭', await sixp.evaluate(() => document.getElementById('gestureGuide').hidden));

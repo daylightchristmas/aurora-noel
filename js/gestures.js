@@ -1,5 +1,6 @@
-// 极光圣诞树 · 桌面摄像头手势识别（MediaPipe HandLandmarker，本地资源）
-// 张手 = 散开，握拳 = 聚合。所有画面仅在本机浏览器内实时分析，不录制、不上传。
+// 极光圣诞树 · 摄像头手势识别（MediaPipe HandLandmarker，本地资源）
+// 简化动作（只用拇指 + 食指）：捏合 🤏 = 聚成树（内部状态 fist），拇指食指张开比「7」= 散成 LOGO（内部状态 open）。
+// 所有画面仅在本机浏览器内实时分析，不录制、不上传。
 
 const VISION_URL = new URL('../vendor/mediapipe/vision_bundle.mjs', import.meta.url).href;
 const WASM_DIR = new URL('../vendor/mediapipe/wasm/', import.meta.url).href;
@@ -8,32 +9,22 @@ const MODEL_URL = new URL('../vendor/mediapipe/hand_landmarker.task', import.met
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
 
 /**
- * 0=张开手掌 open / 1=握拳 fist / 2=无法判断 none
- * 判定尽量宽松：每个手指看指尖离手腕是否比近端指节（PIP / MCP）更远，
- * 四指里 3 根以上伸直即视为张开手掌，1 根及以下伸直即视为握拳；
- * 不依赖拇指姿态，也不要求画面方向，手倾斜或旋转时同样稳定。
+ * 只看拇指尖（4）与食指尖（8）之间的距离，用「食指到小指根部的手掌宽度」归一化，
+ * 与手离镜头远近、手倾斜角度无关：
+ *   距离很小（≤ 0.45 掌宽）→ 捏合 🤏 → 'fist'（聚成树）
+ *   距离很大（≥ 0.90 掌宽）→ 拇指食指张开比「7」→ 'open'（散成 LOGO）
+ *   中间区间 → 'none'（留出滞回空间，避免临界抖动）
  */
+const PINCH_MAX = 0.45;
+const OPEN_MIN = 0.9;
 export function classifyHand(lm) {
   if (!lm || lm.length < 21) return 'none';
-  const wrist = lm[0];
-  const scale = dist(wrist, lm[9]) || 1e-6;
-  const fingers = [
-    [5, 6, 7, 8],
-    [9, 10, 11, 12],
-    [13, 14, 15, 16],
-    [17, 18, 19, 20],
-  ];
-  let extended = 0;
-  let curled = 0;
-  for (const [mcp, pip, , tip] of fingers) {
-    const dTip = dist(lm[tip], wrist);
-    const dPip = dist(lm[pip], wrist);
-    const dMcp = dist(lm[mcp], wrist);
-    if (dTip > dPip * 1.06 && dTip > dMcp * 1.2) extended++;
-    else if (dTip < dPip * 1.02 || dTip < dMcp * 1.14) curled++;
-  }
-  if (extended >= 3) return 'open';
-  if (extended <= 1) return 'fist';
+  const palm = dist(lm[5], lm[17]) || dist(lm[0], lm[9]) || 1e-6;
+  const gap = dist(lm[4], lm[8]);
+  if (palm < 1e-4) return 'none';
+  const ratio = gap / palm;
+  if (ratio <= PINCH_MAX) return 'fist';
+  if (ratio >= OPEN_MIN) return 'open';
   return 'none';
 }
 
@@ -179,17 +170,19 @@ export class GestureController {
     }
 
     this._history.push({ label, hasHand });
-    if (this._history.length > 5) this._history.shift();
-    // 至少 3 帧才开始判定，之后按 5 帧内的多数票决定，响应更快、也不容易因单帧抖动丢失
-    if (this._history.length < 3) return;
+    if (this._history.length > 4) this._history.shift();
+    // 简化动作只有拇指 + 食指，特征区分度大：连续 2 帧一致立即切换（响应更快，手机上不再慢半拍）
+    if (this._history.length < 2) return;
     const span = this._history.length;
-    const need = span >= 5 ? 3 : 2;
     const count = (k) => this._history.reduce((n, h) => n + (h.label === k ? 1 : 0), 0);
+    const last = this._history[span - 1].label;
+    const prev = this._history[span - 2].label;
     const outOpen = count('open');
     const outFist = count('fist');
     let out;
-    if (outOpen >= need && outOpen > outFist) out = 'open';
-    else if (outFist >= need && outFist > outOpen) out = 'fist';
+    if (last === prev && (last === 'open' || last === 'fist')) out = last;
+    else if (outOpen >= 3 && outOpen > outFist) out = 'open';
+    else if (outFist >= 3 && outFist > outOpen) out = 'fist';
     else if (this._history.every((h) => !h.hasHand)) out = 'nohand';
     else if (this._history.some((h) => h.label === 'none' || h.hasHand)) out = 'unclear';
     else out = 'nohand';

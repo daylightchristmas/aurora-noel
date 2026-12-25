@@ -1740,7 +1740,7 @@ function syncGestureButtons() {
   }
 
   const tip = $('gestureTip');
-  if (tip) tip.textContent = pureMode ? pureDict().gestureTip : '张开手掌散开 · 握拳聚合';
+  if (tip) tip.textContent = pureMode ? pureDict().gestureTip : '🤏 捏合变树 · 拇指食指张开比 7 变 LOGO';
   const stopBtn = $('btnGestureStop');
   if (stopBtn) {
     if (pureMode) {
@@ -1782,13 +1782,13 @@ function onGestureState(state) {
   if (card.hidden) card.hidden = false;
 
   if (state === 'open') {
-    setGestureBadge(gestureMsg('gOpen', '✋ 张开手掌 · 散开'), 'open');
+    setGestureBadge(gestureMsg('gOpen', '拇指食指张开（比 7）· 变 LOGO'), 'open');
     if (scatterState !== 1) setScatterState(1);
   } else if (state === 'fist') {
-    setGestureBadge(gestureMsg('gFist', '✊ 握拳 · 聚合'), 'fist');
+    setGestureBadge(gestureMsg('gFist', '🤏 捏合 · 变树'), 'fist');
     if (scatterState !== 0) setScatterState(0);
   } else if (state === 'unclear') {
-    setGestureBadge(gestureMsg('gUnclear', '识别中 · 请正对镜头张开手掌或握拳'), 'idle');
+    setGestureBadge(gestureMsg('gUnclear', '识别中 · 请正对镜头捏合或张开拇指食指（比 7）'), 'idle');
   } else if (state === 'nohand') {
     setGestureBadge(gestureMsg('gNoHand', '未检测到手 · 把手放进画面'), 'idle');
   } else if (state === 'starting') {
@@ -1804,7 +1804,7 @@ function ensureGesture() {
     onReady: () => {
       if (!gestureOn) return;
       setGestureBadge(gestureMsg('gNoHand', '把一只手掌放进画面'), 'idle');
-      showToast(pureMode ? pureDict().gReady : '手势识别已开启 · 张开手掌散开，握拳聚合', 3200);
+      showToast(pureMode ? pureDict().gReady : '手势识别已开启 · 捏合变树，比 7 变 LOGO', 3200);
     },
     onError: (err) => {
       console.warn('[gesture]', err);
