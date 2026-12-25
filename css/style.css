@@ -1796,13 +1796,21 @@ body.pure .gesture-zone .gesture-meta { display: none; }
   pointer-events: none;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
 }
+/* 编辑版：提示条在预览卡下方，底边与中下按钮同一中线（与 #btnScatter 对齐） */
+body:not(.pure) .pure-gesture-pill:not([hidden]) { margin-bottom: 8px; }
+/* 纯享页：桌面端固定在左下角，与中下按钮同高（同一底线）；语言按钮上移避让 */
 body.pure .pure-gesture-pill:not([hidden]) {
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
-  bottom: calc(78px + env(safe-area-inset-bottom));
+  bottom: calc(32px + env(safe-area-inset-bottom));
+  max-width: min(230px, calc(50vw - 106px));
   z-index: 24;
 }
+@media (min-width: 641px) {
+  body.pure .pure-lang { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
 @media (max-width: 640px) {
+  /* 手机屏幕横向放不下（中下按钮居中占位），放到按钮正上方左侧，不遮挡 */
   body.pure .pure-gesture-pill:not([hidden]) {
     left: max(12px, env(safe-area-inset-left));
     bottom: calc(78px + env(safe-area-inset-bottom));
