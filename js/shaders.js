@@ -171,7 +171,7 @@ void main() {
   vColor = base;
   vAlpha = (aKind > 0.5 && aKind < 1.5) ? 0.62 : 1.0;
 
-  float size = aSize * uSizeScale * uPixelRatio * (14.0 / max(1.0, -mv.z)) * mix(1.0, 1.3, s);
+  float size = aSize * uSizeScale * uPixelRatio * (14.0 / max(1.0, -mv.z)) * mix(1.0, 0.92, s);
   gl_PointSize = clamp(size, 1.0, 44.0 * uPixelRatio);
 }
 `;

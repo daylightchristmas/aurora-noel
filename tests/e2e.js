@@ -289,8 +289,9 @@ async function setRange(page, selector, value) {
     await page.screenshot({ path: path.join(SHOTS, '11-desktop-share-modal.png') });
     const shareUrl = await page.inputValue('#shareUrl');
     check('A25 生成分享链接（超短 hash：只写非默认字段，中文文案压缩，不再写 v=1 与默认主题/字号/颜色）', /font=kai/.test(shareUrl) && /size=64/.test(shareUrl) && /color=ffe2ad/.test(shareUrl) && /[#&]to=\*[A-Za-z0-9_-]+/.test(shareUrl) && !/[#&]v=1/.test(shareUrl) && !/theme=/.test(shareUrl) && !shareUrl.includes('ph='), shareUrl.slice(shareUrl.indexOf('#')));
-    const noteText = await page.locator('#shareModal .modal-note').innerText();
-    check('A26 分享弹层明确说明照片/音乐不同步', noteText.includes('不会') && noteText.includes('随分享链接同步'));
+    const noteVisible = await page.evaluate(() => { const el = document.querySelector('#shareModal .modal-note'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+    const shareUi = await page.evaluate(() => ({ create: document.getElementById('shortCreate').textContent, copy: document.getElementById('shortCopy').textContent }));
+    check('A26 分享弹层已精简：去掉底部隐私说明，按钮为「生成链接 / 复制链接」', !noteVisible && shareUi.create === '生成链接' && shareUi.copy === '复制链接', JSON.stringify({ noteVisible, shareUi }));
     await page.click('#shareClose');
 
     // 新会话打开分享链接

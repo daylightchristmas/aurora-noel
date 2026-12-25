@@ -391,7 +391,7 @@ async function openShare() {
   shortShare = null;
   $('shortUrl').value = '';
   $('shortRevoke').hidden = true;
-  $('shortCopy').textContent = '复制短链';
+  $('shortCopy').textContent = '复制链接';
   $('shortSetup').open = false;
   const relayOn = hasShareRelay();
   if ($('shortSetup')) $('shortSetup').hidden = relayOn; // 已接入共享中转：无需任何令牌设置
@@ -401,12 +401,10 @@ async function openShare() {
   if ($('setupLinkMeta')) $('setupLinkMeta').hidden = true;
   if ($('setupLinkCopy')) $('setupLinkCopy').textContent = '复制配置链接';
   updateShortTokenState();
-  if (relayOn) {
-    $('shortMeta').textContent = '点「生成短链」，把当前配置与照片（约 420px）直接保存到云端，得到约 60 字符的短链；无需任何设置。';
+  if (relayOn || getShareToken()) {
+    $('shortMeta').textContent = '';
   } else {
-    $('shortMeta').textContent = getShareToken()
-      ? '点「生成短链」，把当前配置与照片（约 420px）存到云端，得到约 60 字符的短链。'
-      : '首次使用短链：先在下方「短链设置」里粘贴一次 GitHub 令牌（只保存在本机浏览器）。';
+    $('shortMeta').textContent = '首次使用：先在下方「短链设置」里粘贴一次 GitHub 令牌（只保存在本机浏览器）。';
   }
 
   const theme = THEMES[config.theme];
@@ -717,9 +715,9 @@ function makeSetupLink() {
   const url = `${shareBaseUrl()}#setup=${token}`;
   $('setupLink').value = url;
   $('setupLinkRow').hidden = false;
-  meta.hidden = false;
-  meta.textContent = `一键配置链接 ${url.length} 字符：在同事电脑的浏览器打开一次，令牌会自动保存并清理地址栏，之后他直接点「生成短链」即可（换浏览器或清站点数据后需重新打开）。这条链接含令牌，只私下发给同事，不要发到群里或外部；令牌泄露或过期时，去 GitHub 撤销后在下方清除令牌并重新生成。`;
-  showToast('已生成一键配置链接 · 点「复制配置链接」');
+  meta.hidden = true;
+  meta.textContent = `一键配置链接 ${url.length} 字符：在同事电脑的浏览器打开一次，令牌会自动保存并清理地址栏，之后他直接点「生成链接」即可（换浏览器或清站点数据后需重新打开）。这条链接含令牌，只私下发给同事，不要发到群里或外部；令牌泄露或过期时，去 GitHub 撤销后在下方清除令牌并重新生成。`;
+  showToast('已生成配置链接 · 点「复制配置链接」');
   try { $('setupLink').focus(); $('setupLink').select(); } catch (err) { /* ignore */ }
 }
 
@@ -770,7 +768,7 @@ async function createShortShare() {
       $('shortUrl').value = rurl;
       $('shortRevoke').hidden = false;
       meta.textContent = `短链 ${rurl.length} 字符 · ${summary} · 已保存到云端（${SHARE_OWNER}/${SHARE_REPO}）`;
-      showToast('短链已生成 · 点「复制短链」发给客户');
+      showToast('链接已生成 · 点「复制链接」发给客户');
       return;
     }
     const id = makeShareId();
@@ -785,7 +783,7 @@ async function createShortShare() {
     $('shortUrl').value = url;
     $('shortRevoke').hidden = false;
     meta.textContent = `短链 ${url.length} 字符 · ${summary} · 已保存到 ${SHARE_OWNER}/${SHARE_REPO}`;
-    showToast('短链已生成 · 点「复制短链」发给客户');
+    showToast('链接已生成 · 点「复制链接」发给客户');
   } catch (err) {
     meta.textContent = `生成失败：${(err && err.message) || '未知错误'}`;
   } finally {
@@ -797,13 +795,13 @@ async function createShortShare() {
 async function copyShortUrl() {
   const input = $('shortUrl');
   if (!input.value) {
-    showToast('请先点「生成短链」');
+    showToast('请先点「生成链接」');
     return;
   }
   const ok = await copyToClipboard('shortUrl');
   if (ok) {
     showToast('短链已复制 · 客户打开时联网读取照片');
-    flashButton('shortCopy', '已复制 ✓', '复制短链');
+    flashButton('shortCopy', '已复制 ✓', '复制链接');
   } else {
     showToast('自动复制失败，请全选输入框内容后按 Ctrl / Cmd + C 手动复制');
   }
@@ -1691,11 +1689,8 @@ function setGestureBadge(text, state) {
   // 纯享页用状态药丸显示同样的识别状态（摄像头画面不显示）
   const pill = $('pureGesturePill');
   if (pill) {
-    if (starting) {
-      pill.hidden = true;
-    } else if (pureMode && gestureOn) {
-      pill.hidden = false;
-    }
+    // 纯享页的手势状态提示会挡住圣诞树，一律不显示（只保留编辑版预览卡里的徽标）
+    if (pureMode) pill.hidden = true;
     pill.className = 'pure-gesture-pill' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
     const pt = $('pureGesturePillText');
     if (pt) pt.textContent = text;
@@ -2297,7 +2292,7 @@ async function boot() {
     buildLangChips();
     bindEvents();
     if (setupLinkApplied) {
-      showToast(`已在本机保存短链令牌（尾号 ${setupLinkApplied.slice(-4)}），之后可直接点「生成短链」`, 5200);
+      showToast(`已在本机保存短链令牌（尾号 ${setupLinkApplied.slice(-4)}），之后可直接点「生成链接」`, 5200);
       updateShortTokenState();
     }
     syncInputsFromConfig();
@@ -2363,6 +2358,9 @@ async function boot() {
       scatterTarget: stage ? stage.scatterTarget : null,
       particles: stage ? stage.count : 0,
       logoReady: !!(stage && stage.logoReady),
+      logoScale: stage ? stage.treeUniforms.uLogoScale.value : 0,
+      logoAspect: stage ? stage.logoAspect : 0,
+      cameraDist: stage ? Math.hypot(stage.camera.position.x, stage.camera.position.y - stage.fitTargetY, stage.camera.position.z) : 0,
       snow: stage ? stage.snow.geometry.attributes.position.count : 0,
       photos: photos.length,
       music: music ? music.name : null,

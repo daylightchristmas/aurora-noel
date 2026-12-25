@@ -413,7 +413,7 @@ export class AuroraStage {
       uColHigh: { value: new THREE.Color('#ffffff') },
       uColAccent: { value: new THREE.Color('#ffe6ad') },
       uAnchorY: { value: 5 },
-      uLogoScale: { value: 5.5 },
+      uLogoScale: { value: 1.32 }, // LOGO 世界尺寸固定（宽约 5.0，占树宽 82%）：随镜头缩放同步放大 / 缩小
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.treeUniforms,
@@ -450,24 +450,38 @@ export class AuroraStage {
         const ctx = cvs.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(img, 0, 0, w, h);
         const data = ctx.getImageData(0, 0, w, h).data;
-        const pts = [];
+        // 收集所有不透明像素坐标，再「不重复均匀抽样」：避免随机有放回采样造成的团聚与空洞，文字笔画更清晰
+        const xs = [];
+        const ys = [];
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
-            const idx = (y * w + x) * 4;
-            if (data[idx + 3] >= 96) pts.push(x, y, data[idx], data[idx + 1], data[idx + 2]);
+            if (data[(y * w + x) * 4 + 3] >= 96) { xs.push(x); ys.push(y); }
           }
         }
-        const n = pts.length / 5;
+        const n = xs.length;
         if (n < 50) return;
         const count = this.count;
+        const order = new Uint32Array(n);
+        for (let i = 0; i < n; i++) order[i] = i;
+        let seed = 20261225;
+        const rnd = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        // 部分 Fisher–Yates 洗牌：前 count 个像素互不重复且均匀覆盖整幅 LOGO
+        const take = Math.min(count, n);
+        for (let i = 0; i < take; i++) {
+          const j = i + Math.floor(rnd() * (n - i));
+          const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+        }
         const sc = new Float32Array(count * 3);
         for (let i = 0; i < count; i++) {
-          const p = Math.floor(Math.random() * n) * 5;
-          const px = pts[p] + (Math.random() - 0.5);
-          const py = pts[p + 1] + (Math.random() - 0.5);
+          const p = order[i % n];
+          const px = xs[p] + (rnd() - 0.5) * 0.75;
+          const py = ys[p] + (rnd() - 0.5) * 0.75;
           sc[i * 3] = (px - w / 2) / h;
           sc[i * 3 + 1] = (h / 2 - py) / h;
-          sc[i * 3 + 2] = (Math.random() - 0.5) * 0.5;
+          sc[i * 3 + 2] = 0; // 严格共面，避免透视抖动把笔画糊成一片
         }
         const geo = this.tree.geometry;
         geo.attributes.aScatter.array.set(sc);
@@ -1057,17 +1071,11 @@ export class AuroraStage {
     );
     this.camera.lookAt(0, this.fitTargetY, 0);
 
-    // LOGO 广告牌：按当前视距与视口比例自适应缩放，始终完整落在画面内
-    const logoDist = Math.hypot(
-      this.camera.position.x,
-      this.camera.position.y - this.fitTargetY,
-      this.camera.position.z,
-    );
-    const visH = 2 * logoDist * Math.tan((this.camera.fov * Math.PI) / 360);
-    const visW = visH * this.camera.aspect;
+    // LOGO 广告牌：世界尺寸固定（不随视口拉伸），因此和圣诞树一样随镜头缩放一起放大 / 缩小；
+    // 广告牌仍用相机基向量定向，任何角度看都正对镜头。
     const la = this.logoAspect || 3.8;
     this.treeUniforms.uAnchorY.value = this.fitTargetY;
-    this.treeUniforms.uLogoScale.value = Math.min((visW * 0.70) / la, visH * 0.5);
+    this.treeUniforms.uLogoScale.value = Math.min(1.32, 5.0 / la);
 
     // 时间 uniform
     const t = this.elapsed;

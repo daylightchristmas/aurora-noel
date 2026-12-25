@@ -1931,3 +1931,6 @@ body.pure .pure-gesture-pill.state-fist .pure-gesture-dot { background: #1c0b00;
   background: rgba(255, 210, 122, 0.14);
   box-shadow: 0 0 22px rgba(255, 210, 122, 0.2);
 }
+
+/* 纯享页手势状态提示不显示（会挡住圣诞树） */
+body.pure .pure-gesture-pill { display: none !important; }
