@@ -195,7 +195,7 @@
             <span aria-hidden="true">＋</span> 上传照片做成挂饰
           </label>
           <div class="photo-thumbs" id="photoThumbs" aria-live="polite"></div>
-          <p class="privacy-note"><span aria-hidden="true">🔒</span> 照片只保存在本机浏览器（IndexedDB），不会上传；生成<strong>纯享链接</strong>时会把当前照片压缩后写进链接本身，编辑版链接则不含照片。</p>
+          <p class="privacy-note" hidden><span aria-hidden="true">🔒</span> 照片只保存在本机浏览器（IndexedDB），不会上传；生成<strong>纯享链接</strong>时会把当前照片压缩后写进链接本身，编辑版链接则不含照片。</p>
         </section>
 
         <section class="field-group" id="sec-music">
@@ -210,10 +210,10 @@
                 <span id="bgmState">点击试听</span>
               </div>
             </div>
-            <p class="field-hint">内置旋律是页面现场合成的原创八音盒小曲，不需要音频文件、不上传；纯享链接里只多一个曲目 id（十几个字符），客户打开纯享链接后的第一次触碰就会自动响起，右下角音符可随时暂停。</p>
+            <p class="field-hint" hidden>内置旋律是页面现场合成的原创八音盒小曲，不需要音频文件、不上传；纯享链接里只多一个曲目 id（十几个字符），客户打开纯享链接后的第一次触碰就会自动响起，右下角音符可随时暂停。</p>
           </div>
-          <div class="bgm-divider"><span>或上传自己的音乐（仅本机播放）</span></div>
-          <div class="upload-row">
+          <div class="bgm-divider" hidden><span>或上传自己的音乐（仅本机播放）</span></div>
+          <div class="upload-row" hidden>
             <label class="btn-soft upload-btn">
               <input id="inputMusic" type="file" accept="audio/*" hidden>
               <span aria-hidden="true">♪</span> 上传音频文件
@@ -228,7 +228,7 @@
             </div>
             <input id="rangeVolume" type="range" min="0" max="100" step="1" value="60" aria-label="音量">
           </div>
-          <p class="privacy-note"><span aria-hidden="true">🔒</span> 上传的音频文件只保存在本机浏览器，不会上传，也<strong>不会随分享链接同步</strong>（本机播放优先用它）；客户打开纯享链接时听到的是上面的内置旋律，可以在「无音乐」关闭。</p>
+          <p class="privacy-note" hidden><span aria-hidden="true">🔒</span> 上传的音频文件只保存在本机浏览器，不会上传，也<strong>不会随分享链接同步</strong>（本机播放优先用它）；客户打开纯享链接时听到的是上面的内置旋律，可以在「无音乐」关闭。</p>
         </section>
 
         <section class="field-group" id="sec-lang">
