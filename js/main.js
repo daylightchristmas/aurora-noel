@@ -723,7 +723,7 @@ function makeSetupLink() {
 
 async function copySetupLink() {
   if (!$('setupLink').value) {
-    showToast('请先点「给同事生成一键配置链接」');
+    showToast('请先点「生成一键配置链接」');
     return;
   }
   const ok = await copyToClipboard('setupLink');
@@ -753,8 +753,6 @@ async function createShortShare() {
   meta.textContent = relayOn ? '正在压缩照片并保存到云端（经共享短链服务）…' : '正在压缩照片并写入云端…';
   try {
     const built = await buildCloudDoc();
-    const kb = Math.max(1, Math.round(built.json.length / 1024));
-    const summary = `${built.included ? `含 ${built.included} 张照片挂饰（${built.photoNote}，约 ${kb} KB）` : '不含照片'}`;
     if (relayOn) {
       // 共享中转：消息由中转写入同一云端仓库，浏览器无需任何令牌
       const rres = await uploadShareViaRelay(built.doc);
@@ -767,7 +765,7 @@ async function createShortShare() {
       shortShare = { id: rres.id, sha: '', dk: rres.dk, url: rurl, included: built.included, via: 'relay' };
       $('shortUrl').value = rurl;
       $('shortRevoke').hidden = false;
-      meta.textContent = `短链 ${rurl.length} 字符 · ${summary} · 已保存到云端（${SHARE_OWNER}/${SHARE_REPO}）`;
+      meta.textContent = ''; // 生成成功后不再显示短链描述行（只保留输入框与按钮）
       showToast('链接已生成 · 点「复制链接」发给客户');
       return;
     }
@@ -782,7 +780,7 @@ async function createShortShare() {
     shortShare = { id, sha: res.sha || '', url, included: built.included };
     $('shortUrl').value = url;
     $('shortRevoke').hidden = false;
-    meta.textContent = `短链 ${url.length} 字符 · ${summary} · 已保存到 ${SHARE_OWNER}/${SHARE_REPO}`;
+    meta.textContent = ''; // 生成成功后不再显示短链描述行（只保留输入框与按钮）
     showToast('链接已生成 · 点「复制链接」发给客户');
   } catch (err) {
     meta.textContent = `生成失败：${(err && err.message) || '未知错误'}`;
@@ -800,7 +798,7 @@ async function copyShortUrl() {
   }
   const ok = await copyToClipboard('shortUrl');
   if (ok) {
-    showToast('短链已复制 · 客户打开时联网读取照片');
+    showToast('链接已复制 · 客户打开时联网读取照片');
     flashButton('shortCopy', '已复制 ✓', '复制链接');
   } else {
     showToast('自动复制失败，请全选输入框内容后按 Ctrl / Cmd + C 手动复制');
@@ -815,7 +813,7 @@ async function revokeShortShare() {
     $('shortUrl').value = '';
     $('shortRevoke').hidden = true;
     shortShare = null;
-    meta.textContent = '已删除云端数据（CDN 缓存一般几分钟内失效），这条短链已不可再用。';
+    meta.textContent = '';
     showToast('已删除云端短链');
   };
   if (shortShare.dk && hasShareRelay()) {

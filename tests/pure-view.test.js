@@ -814,7 +814,7 @@ async function measureAudio(page, ms = 1500) {
     && photoDims.length === 6 && photoDims.every((d) => d.w === 420 && d.h === 420) && docText.length <= 520000,
     JSON.stringify({ c: doc && doc.c, photos: photoDims.map((d) => `${d.w}x${d.h}:${Math.round(d.len / 1024)}K`), bytes: docText.length }));
   check('F9 短链与编辑链接几乎一样短（…/#s=<id>，≤ 70 字符；比内联纯享链接短两个数量级）',
-    shortUrl === `${baseF}#s=${shortId}` && shortUrl.length <= 70 && shortUrl.length <= editUrlF.length + 5 && /短链 \d+ 字符/.test(shortMeta) && /含 6 张照片挂饰（420px/.test(shortMeta) && /已保存到 daylightchristmas\/aurora-shares/.test(shortMeta),
+    shortUrl === `${baseF}#s=${shortId}` && shortUrl.length <= 70 && shortUrl.length <= editUrlF.length + 5 && shortMeta === '',
     JSON.stringify({ shortUrl, len: shortUrl.length, editLen: editUrlF.length, inlineLen: inlineUrlF.length, meta: shortMeta }));
   await fp.screenshot({ path: path.join(OUT, '38-pure-share-short.png') });
 
@@ -946,7 +946,7 @@ async function measureAudio(page, ms = 1500) {
   const rev = await fp.evaluate(() => ({ meta: document.getElementById('shortMeta').textContent, url: document.getElementById('shortUrl').value, revokeHidden: document.getElementById('shortRevoke').hidden, shortShare: window.__AURORA__.shortShare(), tokenKept: localStorage.getItem('aurora.share.token') }));
   const delRec = fmock.deletes.find((d) => d.id === shortId);
   check('F16 可一键删除云端短链：DELETE contents/s/<id>.json 带 sha 与分支，界面清空、提示已删除、令牌仍保留',
-    !!delRec && delRec.sha === 'sha-' + shortId && delRec.branch === 'main' && !fmock.docs.has(shortId) && rev.url === '' && rev.revokeHidden && rev.shortShare === null && /已删除云端数据/.test(rev.meta) && rev.tokenKept === GOOD_TOKEN,
+    !!delRec && delRec.sha === 'sha-' + shortId && delRec.branch === 'main' && !fmock.docs.has(shortId) && rev.url === '' && rev.revokeHidden && rev.shortShare === null && rev.meta === '' && rev.tokenKept === GOOD_TOKEN,
     JSON.stringify({ delRec, meta: rev.meta, url: rev.url, revokeHidden: rev.revokeHidden }));
   check('F17 短链流程全程无 JS 异常（编辑页无未捕获异常与意外控制台错误）',
     fpageerrs.length === 0 && ferrs.filter((e) => !/Failed to load resource/.test(e)).length === 0,
@@ -1026,7 +1026,7 @@ async function measureAudio(page, ms = 1500) {
   }, gSharePost.body.doc.p[0]) : null;
   check('G2 未配令牌也能生成短链：仅向共享中转 POST 一次（op=share，无 Authorization，text/plain），拿回 id / 删除密钥并显示短链',
     !!gSharePost && gSharePost.auth === '' && /text\/plain/.test(gSharePost.ct) && rmock.posts.length === 1
-    && /^[A-Za-z0-9]{10}$/.test(gId) && gUrl.length <= 70 && /短链 \d+ 字符/.test(gMeta) && /含 1 张照片挂饰（420px/.test(gMeta) && /已保存到云端/.test(gMeta)
+    && /^[A-Za-z0-9]{10}$/.test(gId) && gUrl.length <= 70 && gMeta === ''
     && gState.revokeHidden === false && gState.share && gState.share.via === 'relay' && /^dk-/.test(gState.share.dk || '')
     && gSharePost.body.doc.v === 1 && Array.isArray(gSharePost.body.doc.p) && gSharePost.body.doc.p.length === 1 && !!gPhoto && gPhoto.w === 420 && gPhoto.h === 420,
     JSON.stringify({ gUrl, gMeta, share: gState.share && { id: gState.share.id, via: gState.share.via, hasDk: !!gState.share.dk }, photo: gPhoto, posts: rmock.posts.length }));
@@ -1064,7 +1064,7 @@ async function measureAudio(page, ms = 1500) {
   check('G4 删除云端短链走中转：POST op=delete 带 id 与 dk（无令牌），云端文件已删，界面清空并提示已删除',
     !!gDelPost && gDelPost.auth === '' && gDelPost.body.id === gId && gDelPost.body.dk === `dk-${gId}-secret`
     && rmock.docs.size === 0 && !fmock.docs.has(gId) && gRev.url === '' && gRev.revokeHidden === true && gRev.share === null
-    && /已删除云端数据/.test(gRev.meta) && gRev.token === null,
+    && gRev.meta === '' && gRev.token === null,
     JSON.stringify({ del: gDelPost && { id: gDelPost.body.id, dkOk: gDelPost.body.dk === `dk-${gId}-secret` }, meta: gRev.meta }));
 
   // 中转上游异常 / 连不上：给出明确中文提示，不残留半条短链
@@ -1115,7 +1115,7 @@ async function measureAudio(page, ms = 1500) {
     makeShown: !document.getElementById('setupLinkMake').hidden,
     hash: location.hash,
   }));
-  check('H1 已保存令牌时分享弹层出现「给同事生成一键配置链接」：生成 <站点根>/#setup=<token>，带保密提醒且不显示在地址栏',
+  check('H1 已保存令牌时分享弹层出现「生成一键配置链接」：生成 <站点根>/#setup=<token>，带保密提醒且不显示在地址栏',
     hOwner0.makeShown && hOwner0.rowHidden && hOwner.makeShown && !hOwner.rowHidden && hOwner.link === `${baseRoot}#setup=${SETUP_TOKEN}`
     && hOwner.meta.includes('只私下发给同事') && /打开一次/.test(hOwner.meta) && hOwner.hash === ''
     && hoErrs.length === 0,
@@ -1173,7 +1173,7 @@ async function measureAudio(page, ms = 1500) {
   check('H3 同事零配置生成高清短链：弹层显示令牌已就绪（无需输入），点「生成短链」直接 PUT 云端并得到 #s= 短链',
     hUi.makeShown && hUi.createLabel === '生成链接' && hUi.meta === '' && /已配置令牌（尾号 /.test(hUi.tokenState) && hUi.tokenInput === ''
     && !!hPut && hPut.auth === `Bearer ${SETUP_TOKEN}` && hGen.url === `${baseRoot}#s=${hGen.share && hGen.share.id}`
-    && /^[A-Za-z0-9]{10}$/.test((hGen.share && hGen.share.id) || '') && !hGen.revokeHidden && /短链 \d+ 字符/.test(hGen.meta)
+    && /^[A-Za-z0-9]{10}$/.test((hGen.share && hGen.share.id) || '') && !hGen.revokeHidden && hGen.meta === ''
     && hGen.token === SETUP_TOKEN && herrs.filter((e) => !/Failed to load resource/.test(e)).length === 0
     && hreqs.every((u) => !u.includes('github_pat_')),
     JSON.stringify({ urlLen: hGen.url.length, meta: hGen.meta, put: !!hPut, errs: herrs.slice(0, 2) }));
