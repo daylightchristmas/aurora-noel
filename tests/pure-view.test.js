@@ -1154,7 +1154,8 @@ async function measureAudio(page, ms = 1500) {
   await hp.click('#btnShare');
   await hp.waitForFunction(() => !document.getElementById('shareModal').hidden && document.getElementById('pureUrl').value.length > 10, null, { timeout: 90000 });
   const hUi = await hp.evaluate(() => ({
-    makeShown: !document.getElementById('setupLinkMake').hidden,
+    makeShown: !document.getElementById('setupLinkMake').hidden && document.getElementById('setupLinkMake').getBoundingClientRect().width > 0,
+    setupShown: !document.getElementById('shortSetup').hidden && document.getElementById('shortSetup').getBoundingClientRect().height > 0,
     createLabel: document.getElementById('shortCreate').textContent,
     meta: document.getElementById('shortMeta').textContent,
     tokenState: document.getElementById('shortTokenState').textContent,
@@ -1170,8 +1171,8 @@ async function measureAudio(page, ms = 1500) {
     token: localStorage.getItem('aurora.share.token'),
   }));
   const hPut = fmock.reqs.filter((r) => r.method === 'PUT')[0];
-  check('H3 同事零配置生成高清短链：弹层不再显示令牌状态行（无需输入），点「生成链接」直接 PUT 云端并得到 #s= 短链',
-    hUi.makeShown && hUi.createLabel === '生成链接' && hUi.meta === '' && hUi.tokenState === '' && hUi.tokenInput === ''
+  check('H3 同事端（从配置链接进入）分享弹层只保留「生成分享链接」板块：没有「生成一键配置链接」与「短链设置」，点「生成链接」直接 PUT 云端并得到 #s= 短链',
+    !hUi.makeShown && !hUi.setupShown && hUi.createLabel === '生成链接' && hUi.meta === '' && hUi.tokenState === '' && hUi.tokenInput === ''
     && !!hPut && hPut.auth === `Bearer ${SETUP_TOKEN}` && hGen.url === `${baseRoot}#s=${hGen.share && hGen.share.id}`
     && /^[A-Za-z0-9]{10}$/.test((hGen.share && hGen.share.id) || '') && !hGen.revokeHidden && hGen.meta === ''
     && hGen.token === SETUP_TOKEN && herrs.filter((e) => !/Failed to load resource/.test(e)).length === 0

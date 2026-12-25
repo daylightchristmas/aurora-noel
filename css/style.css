@@ -1447,6 +1447,7 @@ kbd {
 .btn-ghost:hover { background: rgba(255, 255, 255, 0.11); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .btn-ghost:disabled, .btn-primary:disabled { opacity: 0.55; cursor: progress; transform: none; filter: none; }
 .share-short-actions { margin-top: 2px; }
+.share-short-actions:not(:has(.share-text-btn:not([hidden]))) { display: none; }
 .share-short-actions .share-text-btn + .share-text-btn { margin-left: 14px; }
 .share-text-btn {
   padding: 0;

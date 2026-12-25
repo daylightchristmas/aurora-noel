@@ -46,6 +46,11 @@ let photoPreviewIndex = -1; // 纯享页当前放大预览的照片下标
 let shortShare = null; // 刚生成的云端短链：{ id, sha, dk?, url, included }（经共享中转时 dk 为删除密钥）
 let shortLinkMode = false; // 当前页面是否由云端短链打开（#s=<id>）
 let setupLinkApplied = ''; // 本页由一键配置链接（#setup=<token>）打开时保存成功的令牌（仅用于提示尾号）
+// 从一键配置链接进入过的会话（sessionStorage，只影响当前标签页）：分享弹层只保留「生成分享链接」板块，
+// 隐藏「生成一键配置链接」与「短链设置（GitHub 令牌）」；直接打开原始链接的会话不受影响
+const SETUP_SESSION_KEY = 'aurora.share.fromSetup';
+let setupLinkSession = false;
+try { setupLinkSession = sessionStorage.getItem(SETUP_SESSION_KEY) === '1'; } catch (err) { /* ignore */ }
 const PURE_URL_MAX = 8000; // 离线内联版链接压到 8,000 字符内（原 4.6 万 → 1/6 左右），客户更容易点开
 
 // ------------------------------------------------------------------ 基础工具
@@ -125,7 +130,11 @@ async function loadConfig() {
   // 之后按普通编辑页加载（不覆盖本机已保存的定制内容）
   const setupTok = setupTokenFromHash(location.hash);
   if (setupTok) {
-    if (setShareToken(setupTok)) setupLinkApplied = setupTok;
+    if (setShareToken(setupTok)) {
+      setupLinkApplied = setupTok;
+      setupLinkSession = true;
+      try { sessionStorage.setItem(SETUP_SESSION_KEY, '1'); } catch (err) { /* ignore */ }
+    }
     try {
       history.replaceState(null, '', location.pathname + location.search);
     } catch (err) { /* file:// 下可能失败，忽略（未知 hash 会被 decodeSharePayload 忽略） */ }
@@ -394,12 +403,14 @@ async function openShare() {
   $('shortCopy').textContent = '复制链接';
   $('shortSetup').open = false;
   const relayOn = hasShareRelay();
-  if ($('shortSetup')) $('shortSetup').hidden = relayOn; // 已接入共享中转：无需任何令牌设置
+  const minimalShare = relayOn || setupLinkSession; // 共享中转 / 同事配置链接：不显示令牌设置与配置链接生成
+  if ($('shortSetup')) $('shortSetup').hidden = minimalShare; // 已接入共享中转或从配置链接进入：无需任何令牌设置
   // 一键配置链接（给同事的电脑）：每次打开弹层都重新生成，不保留上一条
   if ($('setupLink')) $('setupLink').value = '';
   if ($('setupLinkRow')) $('setupLinkRow').hidden = true;
   if ($('setupLinkMeta')) $('setupLinkMeta').hidden = true;
   if ($('setupLinkCopy')) $('setupLinkCopy').textContent = '复制配置链接';
+  if ($('setupLinkMake')) $('setupLinkMake').hidden = minimalShare || !getShareToken();
   updateShortTokenState();
   if (relayOn || getShareToken()) {
     $('shortMeta').textContent = '';
@@ -654,9 +665,9 @@ function updateShortTokenState() {
   const st = $('shortTokenState');
   const clr = $('shortTokenClear');
   if (clr) clr.hidden = !token;
-  // 只有「本机令牌直连」模式才需要一键配置链接（接入共享中转后同事本来就无需配置）
+  // 只有「本机令牌直连且非配置链接会话」才需要一键配置链接（接入共享中转或同事端无需再生成）
   const mk = $('setupLinkMake');
-  if (mk) mk.hidden = hasShareRelay() || !token;
+  if (mk) mk.hidden = hasShareRelay() || setupLinkSession || !token;
   if (!token) {
     if ($('setupLink')) $('setupLink').value = '';
     if ($('setupLinkRow')) $('setupLinkRow').hidden = true;
@@ -704,7 +715,7 @@ function forgetShortToken() {
 function makeSetupLink() {
   const token = getShareToken();
   const meta = $('setupLinkMeta');
-  if (hasShareRelay()) return; // 已接共享中转，无需令牌
+  if (hasShareRelay() || setupLinkSession) return; // 已接共享中转，或当前就是配置链接会话，无需再生成
   if (!token) {
     showToast('先在下方「短链设置」里保存令牌，再生成配置链接');
     $('shortSetup').open = true;
