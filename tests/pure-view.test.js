@@ -566,7 +566,7 @@ async function measureAudio(page, ms = 1500) {
   // 等假摄像头（无手）跑完模型：徽标应从 Starting camera… 变为识别提示；即使环境太慢未就绪也不影响开关
   // 线上软件渲染首次加载 MediaPipe 模型约需 3 分钟（本地通常数秒内完成），所以最短也要等足 300 秒
   // 用固定间隔轮询（不依赖 rAF，软件渲染下 rAF 轮询可能被拖慢）
-  const gestureReady = await sixp.waitForFunction(() => !/Starting camera/.test(document.getElementById('gestureBadge').textContent), null, { timeout: 300000, polling: 300 }).then(() => true).catch(() => false);
+  const gestureReady = await sixp.waitForFunction(() => /hand|手/i.test(document.getElementById('gestureBadge').textContent), null, { timeout: 300000, polling: 300 }).then(() => true).catch(() => false);
   const g2 = await sixp.evaluate((ready) => ({ badge: document.getElementById('gestureBadge').textContent, on: window.__AURORA__.getState().gestureOn, toast: document.getElementById('toast').textContent, ready }), gestureReady);
   check('C41 手势识别在纯享页真实启动并给出本地化状态提示（假摄像头无手 → 提示把手放进画面）', gestureReady && g2.on === true && /hand/i.test(g2.badge), JSON.stringify(g2));
   await sixp.screenshot({ path: path.join(OUT, '37-pure-customer-gesture.png') });
@@ -575,6 +575,26 @@ async function measureAudio(page, ms = 1500) {
   await sixp.waitForTimeout(300);
   const g3 = await sixp.evaluate(() => ({ on: window.__AURORA__.getState().gestureOn, label: document.getElementById('pureGestureLabel').textContent, cardHidden: document.getElementById('gestureCard').hidden, pressed: document.getElementById('pureGesture').getAttribute('aria-pressed') }));
   check('C42 再次点击可关闭手势（摄像头释放、卡片隐藏、按钮恢复 Hand Gesture）', g3.on === false && g3.label === 'Hand Gesture' && g3.cardHidden === true && g3.pressed === 'false', JSON.stringify(g3));
+
+  // 纯享页手势玩法指引：问号打开后动画持续播放；点击「握拳 / 张开手掌」步骤可跳到对应演示
+  await sixp.click('#pureGestureHelp');
+  await sixp.waitForTimeout(350);
+  const gd0 = await sixp.evaluate(() => ({ open: !document.getElementById('gestureGuide').hidden, w: document.getElementById('gestureGuideCanvas').width }));
+  const gShot1 = await sixp.locator('#gestureGuideCanvas').screenshot();
+  await sixp.waitForTimeout(1500);
+  const gShot2 = await sixp.locator('#gestureGuideCanvas').screenshot();
+  check('C47 点问号打开手势指引，3D 粒子动画持续播放（两帧画面不同）', gd0.open && gd0.w > 0 && !gShot1.equals(gShot2), JSON.stringify({ ...gd0, same: gShot1.equals(gShot2) }));
+  await sixp.click('.gg-step-fist');
+  await sixp.waitForTimeout(220);
+  const gdF = await sixp.evaluate(() => ({ fist: document.querySelector('.gg-step-fist').classList.contains('is-active'), open: document.querySelector('.gg-step-open').classList.contains('is-active') }));
+  check('C48 点击「握拳 · 聚合」步骤立即切到聚合演示', gdF.fist && !gdF.open, JSON.stringify(gdF));
+  await sixp.click('.gg-step-open');
+  await sixp.waitForTimeout(220);
+  const gdO = await sixp.evaluate(() => document.querySelector('.gg-step-open').classList.contains('is-active'));
+  check('C49 点击「张开手掌 · 散开」步骤立即切到散开演示', gdO, 'openActive=' + gdO);
+  await sixp.click('#gestureGuideClose');
+  await sixp.waitForTimeout(200);
+  check('C50 指引可通过 × 关闭', await sixp.evaluate(() => document.getElementById('gestureGuide').hidden));
 
   await sixCtx.close();
 

@@ -1679,15 +1679,23 @@ async function restoreLocalMedia() {
 // ------------------------------------------------------------------ 摄像头手势
 
 function setGestureBadge(text, state) {
+  const starting = state === 'starting';
   const badge = $('gestureBadge');
   const cls = 'gesture-badge' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
   if (badge) {
-    badge.textContent = text;
+    // 启动阶段不显示 "Starting camera…"（模型就绪后直接给出识别提示）
+    badge.hidden = starting;
+    badge.textContent = starting ? '' : text;
     badge.className = cls;
   }
   // 纯享页用状态药丸显示同样的识别状态（摄像头画面不显示）
   const pill = $('pureGesturePill');
   if (pill) {
+    if (starting) {
+      pill.hidden = true;
+    } else if (pureMode && gestureOn) {
+      pill.hidden = false;
+    }
     pill.className = 'pure-gesture-pill' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
     const pt = $('pureGesturePillText');
     if (pt) pt.textContent = text;
@@ -1781,7 +1789,7 @@ function onGestureState(state) {
   } else if (state === 'nohand') {
     setGestureBadge(gestureMsg('gNoHand', '未检测到手 · 把手放进画面'), 'idle');
   } else if (state === 'starting') {
-    setGestureBadge(gestureMsg('gStarting', '正在启动摄像头…'), 'idle');
+    setGestureBadge('', 'starting');
   }
 }
 
@@ -1811,9 +1819,9 @@ function startGesture() {
   if (gestureOn) return;
   gestureOn = true;
   $('gestureCard').hidden = false;
-  setGesturePillVisible(pureMode);
+  setGesturePillVisible(false);
   syncGestureButtons();
-  setGestureBadge(gestureMsg('gStarting', '正在启动摄像头…'), 'idle');
+  setGestureBadge('', 'starting');
   ensureGesture().start();
 }
 
@@ -1966,7 +1974,9 @@ function setupPureGestureGuide() {
   const closeBtn = $('gestureGuideClose');
   if (closeBtn) closeBtn.addEventListener('click', () => gestureGuide.close());
   root.addEventListener('click', (e) => {
-    if (e.target === root) gestureGuide.close();
+    if (e.target === root) { gestureGuide.close(); return; }
+    const step = e.target && e.target.closest ? e.target.closest('.gg-step') : null;
+    if (step) gestureGuide.jumpTo(step.dataset.step);
   });
 }
 

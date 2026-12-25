@@ -9,10 +9,12 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0))
 
 /**
  * 0=张开手掌 open / 1=握拳 fist / 2=无法判断 none
- * 使用「指尖到手腕的距离」和「指节到手腕的距离」比值判断手指是否伸直，
- * 不依赖画面方向，手倾斜或旋转时也较稳定。
+ * 判定尽量宽松：每个手指看指尖离手腕是否比近端指节（PIP / MCP）更远，
+ * 四指里 3 根以上伸直即视为张开手掌，1 根及以下伸直即视为握拳；
+ * 不依赖拇指姿态，也不要求画面方向，手倾斜或旋转时同样稳定。
  */
 export function classifyHand(lm) {
+  if (!lm || lm.length < 21) return 'none';
   const wrist = lm[0];
   const scale = dist(wrist, lm[9]) || 1e-6;
   const fingers = [
@@ -22,17 +24,16 @@ export function classifyHand(lm) {
     [17, 18, 19, 20],
   ];
   let extended = 0;
+  let curled = 0;
   for (const [mcp, pip, , tip] of fingers) {
     const dTip = dist(lm[tip], wrist);
     const dPip = dist(lm[pip], wrist);
     const dMcp = dist(lm[mcp], wrist);
-    if (dTip > dPip * 1.18 && dTip > dMcp * 1.42) extended++;
+    if (dTip > dPip * 1.06 && dTip > dMcp * 1.2) extended++;
+    else if (dTip < dPip * 1.02 || dTip < dMcp * 1.14) curled++;
   }
-  const thumbOut = dist(lm[4], lm[5]) > scale * 0.82;
-
-  if (extended >= 4) return 'open';
-  if (extended === 3 && thumbOut) return 'open';
-  if (extended <= 1 && !thumbOut) return 'fist';
+  if (extended >= 3) return 'open';
+  if (extended <= 1) return 'fist';
   return 'none';
 }
 
@@ -106,9 +107,9 @@ export class GestureController {
           baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
           runningMode: 'VIDEO',
           numHands: 1,
-          minHandDetectionConfidence: 0.6,
-          minHandPresenceConfidence: 0.6,
-          minTrackingConfidence: 0.55,
+          minHandDetectionConfidence: 0.35,
+          minHandPresenceConfidence: 0.35,
+          minTrackingConfidence: 0.3,
         });
       } catch (gpuErr) {
         // 部分集显 / 无 WebGL2 的环境无法用 GPU 推理，退回 CPU
@@ -116,9 +117,9 @@ export class GestureController {
           baseOptions: { modelAssetPath: MODEL_URL, delegate: 'CPU' },
           runningMode: 'VIDEO',
           numHands: 1,
-          minHandDetectionConfidence: 0.6,
-          minHandPresenceConfidence: 0.6,
-          minTrackingConfidence: 0.55,
+          minHandDetectionConfidence: 0.35,
+          minHandPresenceConfidence: 0.35,
+          minTrackingConfidence: 0.3,
         });
       }
 
@@ -156,7 +157,7 @@ export class GestureController {
     if (video.currentTime === this._lastVideoTime) return;
 
     const now = performance.now();
-    if (now - this._lastDetect < 45) return;
+    if (now - this._lastDetect < 33) return;
     this._lastDetect = now;
     this._lastVideoTime = video.currentTime;
 
@@ -177,23 +178,24 @@ export class GestureController {
       label = 'nohand';
     }
 
-    this._history.push(label);
+    this._history.push({ label, hasHand });
     if (this._history.length > 5) this._history.shift();
-
-    let stable = null;
-    if (this._history.length >= 5) {
-      stable = this._history[0];
-      for (const item of this._history) {
-        if (item !== stable) { stable = null; break; }
-      }
-    }
-    if (stable === null) return;
-
+    // 至少 3 帧才开始判定，之后按 5 帧内的多数票决定，响应更快、也不容易因单帧抖动丢失
+    if (this._history.length < 3) return;
+    const span = this._history.length;
+    const need = span >= 5 ? 3 : 2;
+    const count = (k) => this._history.reduce((n, h) => n + (h.label === k ? 1 : 0), 0);
+    const outOpen = count('open');
+    const outFist = count('fist');
     let out;
-    if (stable === 'open') out = 'open';
-    else if (stable === 'fist') out = 'fist';
-    else if (hasHand && stable === 'none') out = 'unclear';
+    if (outOpen >= need && outOpen > outFist) out = 'open';
+    else if (outFist >= need && outFist > outOpen) out = 'fist';
+    else if (this._history.every((h) => !h.hasHand)) out = 'nohand';
+    else if (this._history.some((h) => h.label === 'none' || h.hasHand)) out = 'unclear';
     else out = 'nohand';
+
+    // 手还画面里但这一瞬判定不清时，保持上一次已识别的手势，避免散开 / 聚合状态闪回
+    if (out === 'unclear' && (this._emitted === 'open' || this._emitted === 'fist')) return;
 
     if (out !== this._emitted) {
       this._emitted = out;

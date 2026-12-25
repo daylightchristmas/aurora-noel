@@ -141,20 +141,9 @@ export class GestureGuide {
     return !!(this.root && !this.root.hidden);
   }
 
-  open() {
-    if (!this.root || !this._ctx) return;
-    this.root.hidden = false;
-    this._elapsed = 0;
-    this._active = null;
-    this._applyActive('');
-    if (this._reduced) {
-      // 减少动态效果偏好：只显示一帧散开后的画面，不循环播放
-      this._resize();
-      this.draw(3400);
-      return;
-    }
-    this._last = performance.now();
+  _run() {
     cancelAnimationFrame(this._raf);
+    this._last = performance.now();
     const tick = (now) => {
       if (!this.isOpen()) return;
       const dt = Math.min(100, Math.max(0, now - this._last));
@@ -164,7 +153,30 @@ export class GestureGuide {
       this._raf = requestAnimationFrame(tick);
     };
     this._raf = requestAnimationFrame(tick);
+  }
+
+  open() {
+    if (!this.root || !this._ctx) return;
+    this.root.hidden = false;
+    this._elapsed = 0;
+    this._active = null;
+    this._applyActive('');
+    // 用户主动点开「?」想看的就是动作演示，始终播放完整动画（不因系统「减少动态效果」退化成静帧）
+    this._resize();
+    this.draw(0);
+    this._run();
     try { this.closeBtn.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+  }
+
+  /** 点击步骤卡片：直接跳到对应演示阶段（open 树散成粒子 / fist 粒子聚回树） */
+  jumpTo(phase) {
+    if (!this.root || !this._ctx) return;
+    if (this.isOpen()) {
+      this._elapsed = phase === 'fist' ? 4600 : 1200;
+      this._last = performance.now();
+      this.draw(this._elapsed);
+      if (!this._raf) this._run();
+    }
   }
 
   close() {

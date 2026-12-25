@@ -311,8 +311,6 @@ export class AuroraStage {
     const size = new Float32Array(count);
     const kind = new Float32Array(count);
     const tArr = new Float32Array(count);
-    const logoCol = new Float32Array(count * 3);
-    logoCol.fill(1);
 
     const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.9;
 
@@ -399,7 +397,6 @@ export class AuroraStage {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(tree, 3));
     geo.setAttribute('aScatter', new THREE.BufferAttribute(scatter, 3));
-    geo.setAttribute('aLogoCol', new THREE.BufferAttribute(logoCol, 3));
     geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
     geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
     geo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
@@ -464,8 +461,6 @@ export class AuroraStage {
         if (n < 50) return;
         const count = this.count;
         const sc = new Float32Array(count * 3);
-        const col = new Float32Array(count * 3);
-        const color = new THREE.Color();
         for (let i = 0; i < count; i++) {
           const p = Math.floor(Math.random() * n) * 5;
           const px = pts[p] + (Math.random() - 0.5);
@@ -473,16 +468,10 @@ export class AuroraStage {
           sc[i * 3] = (px - w / 2) / h;
           sc[i * 3 + 1] = (h / 2 - py) / h;
           sc[i * 3 + 2] = (Math.random() - 0.5) * 0.5;
-          color.setRGB(pts[p + 2] / 255, pts[p + 3] / 255, pts[p + 4] / 255, THREE.SRGBColorSpace);
-          col[i * 3] = color.r;
-          col[i * 3 + 1] = color.g;
-          col[i * 3 + 2] = color.b;
         }
         const geo = this.tree.geometry;
         geo.attributes.aScatter.array.set(sc);
         geo.attributes.aScatter.needsUpdate = true;
-        geo.attributes.aLogoCol.array.set(col);
-        geo.attributes.aLogoCol.needsUpdate = true;
         this.logoAspect = w / h;
         this.logoReady = true;
       } catch (err) {

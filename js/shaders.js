@@ -107,7 +107,6 @@ uniform float uAnchorY;
 uniform float uLogoScale;
 
 attribute vec3 aScatter;
-attribute vec3 aLogoCol;
 attribute vec4 aSeed;
 attribute float aSize;
 attribute float aKind;
@@ -168,10 +167,9 @@ void main() {
   } else if (aKind < 0.5) {
     base = mix(base, uColHigh, 0.32);
   }
-  // 散开成形后切换为 LOGO 原始粒子颜色（采样自品牌图，略微提亮以抵消叠加损耗）
-  float logoMix = smoothstep(0.45, 0.92, s);
-  vColor = mix(base, aLogoCol * 1.55, logoMix);
-  vAlpha = mix((aKind > 0.5 && aKind < 1.5) ? 0.62 : 1.0, 1.0, logoMix);
+  // 散开拼成 LOGO 时保持与圣诞树完全相同的极光配色
+  vColor = base;
+  vAlpha = (aKind > 0.5 && aKind < 1.5) ? 0.62 : 1.0;
 
   float size = aSize * uSizeScale * uPixelRatio * (14.0 / max(1.0, -mv.z)) * mix(1.0, 1.3, s);
   gl_PointSize = clamp(size, 1.0, 44.0 * uPixelRatio);
