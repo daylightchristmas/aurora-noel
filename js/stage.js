@@ -118,6 +118,9 @@ export class AuroraStage {
 
     this.scatter = 0;
     this.scatterTarget = 0;
+    this.logoReady = false;
+    this.logoAspect = 3.8;
+    this.logoPromise = null;
     this.elapsed = 0;
     this.pointers = new Map();
     this._pinchDist = 0;
@@ -147,6 +150,7 @@ export class AuroraStage {
     this._buildGround();
     this._buildSnow();
     this._buildTree();
+    this._loadLogoPoints();
     this._buildOrnaments();
     this._buildStar();
     // 照片挂饰放在独立叠加场景中：在色调映射 / 泛光之后直接绘制，保证照片清晰不被泛光冲淡
@@ -307,6 +311,8 @@ export class AuroraStage {
     const size = new Float32Array(count);
     const kind = new Float32Array(count);
     const tArr = new Float32Array(count);
+    const logoCol = new Float32Array(count * 3);
+    logoCol.fill(1);
 
     const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.9;
 
@@ -393,6 +399,7 @@ export class AuroraStage {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(tree, 3));
     geo.setAttribute('aScatter', new THREE.BufferAttribute(scatter, 3));
+    geo.setAttribute('aLogoCol', new THREE.BufferAttribute(logoCol, 3));
     geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
     geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
     geo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
@@ -408,6 +415,8 @@ export class AuroraStage {
       uColMid: { value: new THREE.Color('#8af2ff') },
       uColHigh: { value: new THREE.Color('#ffffff') },
       uColAccent: { value: new THREE.Color('#ffe6ad') },
+      uAnchorY: { value: 5 },
+      uLogoScale: { value: 5.5 },
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.treeUniforms,
@@ -424,6 +433,66 @@ export class AuroraStage {
     points.renderOrder = 1;
     this.tree = points;
     this.scene.add(points);
+  }
+
+  // 把品牌横版 LOGO（assets/logo.png）采样成粒子点云：散开后粒子拼成 Daylight LOGO；
+  // 位置存归一化 Logo 平面坐标（x 宽 / y 高 0.5 为半高 / z 厚度），着色器里按相机基向量做成始终正对镜头的广告牌。
+  _loadLogoPoints() {
+    if (typeof Image === 'undefined' || typeof document === 'undefined') return;
+    const img = new Image();
+    this.logoPromise = new Promise((resolve) => {
+      const finish = () => resolve();
+      img.onload = () => {
+      try {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        if (!w || !h || !this.tree) return;
+        const cvs = document.createElement('canvas');
+        cvs.width = w;
+        cvs.height = h;
+        const ctx = cvs.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const pts = [];
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            if (data[idx + 3] >= 96) pts.push(x, y, data[idx], data[idx + 1], data[idx + 2]);
+          }
+        }
+        const n = pts.length / 5;
+        if (n < 50) return;
+        const count = this.count;
+        const sc = new Float32Array(count * 3);
+        const col = new Float32Array(count * 3);
+        const color = new THREE.Color();
+        for (let i = 0; i < count; i++) {
+          const p = Math.floor(Math.random() * n) * 5;
+          const px = pts[p] + (Math.random() - 0.5);
+          const py = pts[p + 1] + (Math.random() - 0.5);
+          sc[i * 3] = (px - w / 2) / h;
+          sc[i * 3 + 1] = (h / 2 - py) / h;
+          sc[i * 3 + 2] = (Math.random() - 0.5) * 0.5;
+          color.setRGB(pts[p + 2] / 255, pts[p + 3] / 255, pts[p + 4] / 255, THREE.SRGBColorSpace);
+          col[i * 3] = color.r;
+          col[i * 3 + 1] = color.g;
+          col[i * 3 + 2] = color.b;
+        }
+        const geo = this.tree.geometry;
+        geo.attributes.aScatter.array.set(sc);
+        geo.attributes.aScatter.needsUpdate = true;
+        geo.attributes.aLogoCol.array.set(col);
+        geo.attributes.aLogoCol.needsUpdate = true;
+        this.logoAspect = w / h;
+        this.logoReady = true;
+      } catch (err) {
+        console.warn('[logo]', err);
+      }
+      finish();
+    };
+    img.onerror = () => { finish(); /* 读不到 LOGO 时退回旧的星云散开形态 */ };
+    img.src = new URL('../assets/logo.png', import.meta.url).href;
+    });
   }
 
   _buildOrnaments() {
@@ -998,6 +1067,18 @@ export class AuroraStage {
       r * ce * Math.cos(o.theta),
     );
     this.camera.lookAt(0, this.fitTargetY, 0);
+
+    // LOGO 广告牌：按当前视距与视口比例自适应缩放，始终完整落在画面内
+    const logoDist = Math.hypot(
+      this.camera.position.x,
+      this.camera.position.y - this.fitTargetY,
+      this.camera.position.z,
+    );
+    const visH = 2 * logoDist * Math.tan((this.camera.fov * Math.PI) / 360);
+    const visW = visH * this.camera.aspect;
+    const la = this.logoAspect || 3.8;
+    this.treeUniforms.uAnchorY.value = this.fitTargetY;
+    this.treeUniforms.uLogoScale.value = Math.min((visW * 0.70) / la, visH * 0.5);
 
     // 时间 uniform
     const t = this.elapsed;

@@ -103,8 +103,11 @@ uniform vec3 uColLow;
 uniform vec3 uColMid;
 uniform vec3 uColHigh;
 uniform vec3 uColAccent;
+uniform float uAnchorY;
+uniform float uLogoScale;
 
 attribute vec3 aScatter;
+attribute vec3 aLogoCol;
 attribute vec4 aSeed;
 attribute float aSize;
 attribute float aKind;
@@ -119,20 +122,29 @@ void main() {
   float sRaw = clamp(uScatter * 1.55 - aSeed.x * 0.55, 0.0, 1.0);
   float s = sRaw * sRaw * (3.0 - 2.0 * sRaw);
 
-  vec3 pos = mix(position, aScatter, s);
+  // 散开目标：Daylight LOGO 粒子广告牌。用相机右 / 上 / 后向量把 Logo 平面换算到世界坐标，
+  // 因此无论视角怎么旋转、缩放，Logo 始终正对镜头、水平居中于树心高度。
+  vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  vec3 camBack = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+  vec3 logoPos = vec3(0.0, uAnchorY, 0.0)
+    + camRight * (aScatter.x * uLogoScale)
+    + camUp * (aScatter.y * uLogoScale)
+    + camBack * (aScatter.z * uLogoScale);
 
-  // 散开时像星云一样缓慢旋转
-  float ang = s * (1.0 + aSeed.z * 1.8) + uTime * 0.12 * s * (0.35 + aSeed.z);
+  vec3 pos = mix(position, logoPos, s);
+
+  // 只手过渡途中（0 < s < 1）做星云旋涡、切向甩出与漂浮；抵达 Logo 或回到树时都严格归位
+  float arc = sin(3.14159265 * s);
+  float ang = arc * (1.0 + aSeed.z * 1.8) + uTime * 0.9 * arc * (0.35 + aSeed.z);
   float ca = cos(ang);
   float sa = sin(ang);
   pos.xz = mat2(ca, -sa, sa, ca) * pos.xz;
 
-  // 迁移途中沿切向甩出一段弧线，而不是直线平移
   vec3 tangent = normalize(vec3(-position.z, 0.2 * (aSeed.y - 0.5) + 0.001, position.x) + 0.0001);
-  pos += tangent * sin(3.14159265 * s) * (0.7 + aSeed.y * 1.5);
+  pos += tangent * arc * (0.7 + aSeed.y * 1.5);
 
-  // 散开后的漂浮
-  pos += s * 0.5 * vec3(
+  pos += arc * 0.5 * vec3(
     sin(uTime * 0.50 + aSeed.w * 17.0 + aSeed.y * 9.0),
     cos(uTime * 0.43 + aSeed.z * 21.0),
     sin(uTime * 0.37 + aSeed.x * 25.0)
@@ -156,10 +168,12 @@ void main() {
   } else if (aKind < 0.5) {
     base = mix(base, uColHigh, 0.32);
   }
-  vColor = base;
-  vAlpha = (aKind > 0.5 && aKind < 1.5) ? 0.62 : 1.0;
+  // 散开成形后切换为 LOGO 原始粒子颜色（采样自品牌图，略微提亮以抵消叠加损耗）
+  float logoMix = smoothstep(0.45, 0.92, s);
+  vColor = mix(base, aLogoCol * 1.55, logoMix);
+  vAlpha = mix((aKind > 0.5 && aKind < 1.5) ? 0.62 : 1.0, 1.0, logoMix);
 
-  float size = aSize * uSizeScale * uPixelRatio * (14.0 / max(1.0, -mv.z)) * (1.0 + s * 0.45);
+  float size = aSize * uSizeScale * uPixelRatio * (14.0 / max(1.0, -mv.z)) * mix(1.0, 1.3, s);
   gl_PointSize = clamp(size, 1.0, 44.0 * uPixelRatio);
 }
 `;

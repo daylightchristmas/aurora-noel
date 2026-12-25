@@ -9,6 +9,7 @@ import {
 } from './config.js';
 import { AuroraStage } from './stage.js';
 import { GestureController } from './gestures.js';
+import { GestureGuide } from './gesture-guide.js';
 import { ChimePlayer } from './chimes.js';
 import {
   SHARE_OWNER, SHARE_REPO,
@@ -27,6 +28,7 @@ let photos = [];
 let music = null; // { name, blob, url }
 let gesture = null;
 let gestureOn = false;
+let gestureGuide = null; // 纯享页手势玩法指引弹窗（3D 粒子模拟动画）
 let audio = null;
 let chime = null; // ChimePlayer：现场合成内置旋律（按需创建，首次播放必须在用户手势里）
 let activePlay = null; // 'file'（本机上传的音频）| 'bgm'（内置旋律）| null
@@ -1405,6 +1407,7 @@ function applyPureLang() {
   updatePureMusicBtn();
   syncGestureButtons();
   syncPhotoLightboxUI();
+  syncGestureHelpUI();
   applyTypography();
 }
 
@@ -1677,9 +1680,23 @@ async function restoreLocalMedia() {
 
 function setGestureBadge(text, state) {
   const badge = $('gestureBadge');
-  if (!badge) return;
-  badge.textContent = text;
-  badge.className = 'gesture-badge' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
+  const cls = 'gesture-badge' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
+  if (badge) {
+    badge.textContent = text;
+    badge.className = cls;
+  }
+  // 纯享页用状态药丸显示同样的识别状态（摄像头画面不显示）
+  const pill = $('pureGesturePill');
+  if (pill) {
+    pill.className = 'pure-gesture-pill' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
+    const pt = $('pureGesturePillText');
+    if (pt) pt.textContent = text;
+  }
+}
+
+function setGesturePillVisible(visible) {
+  const pill = $('pureGesturePill');
+  if (pill) pill.hidden = !visible;
 }
 
 function gestureMsg(key, fallback) {
@@ -1782,6 +1799,7 @@ function ensureGesture() {
       console.warn('[gesture]', err);
       gestureOn = false;
       $('gestureCard').hidden = true;
+      setGesturePillVisible(false);
       syncGestureButtons();
       showToast(gestureErrorText(err), 3600);
     },
@@ -1793,6 +1811,7 @@ function startGesture() {
   if (gestureOn) return;
   gestureOn = true;
   $('gestureCard').hidden = false;
+  setGesturePillVisible(pureMode);
   syncGestureButtons();
   setGestureBadge(gestureMsg('gStarting', '正在启动摄像头…'), 'idle');
   ensureGesture().start();
@@ -1803,6 +1822,7 @@ function stopGesture(silent = false) {
   const wasOn = gestureOn;
   gestureOn = false;
   $('gestureCard').hidden = true;
+  setGesturePillVisible(false);
   syncGestureButtons();
   if (wasOn && !silent) {
     showToast(pureMode ? pureDict().gClosed : '手势控制已关闭 · 可继续用鼠标 / 键盘 / 触控');
@@ -1899,13 +1919,55 @@ function setupPurePhotoPreview() {
       closePhotoPreview();
     });
   }
-  // 预览打开时空格不再触发聚散，避免误触
+  // 预览 / 手势指引打开时空格不再触发聚散，避免误触
   window.addEventListener('keydown', (e) => {
-    if (lb && !lb.hidden && e.code === 'Space') {
+    if (e.code === 'Space' && ((lb && !lb.hidden) || (gestureGuide && gestureGuide.isOpen()))) {
       e.preventDefault();
       e.stopPropagation();
     }
   }, true);
+}
+
+// ------------------------------------------------------------------ 纯享页手势玩法指引（右上角「?」）
+
+function syncGestureHelpUI() {
+  if (!pureMode) return;
+  const d = pureDict();
+  const help = $('pureGestureHelp');
+  if (help) {
+    help.hidden = false;
+    help.setAttribute('aria-label', d.gHelp);
+    help.title = d.gHelp;
+    const lbl = $('pureGestureHelpLabel');
+    if (lbl) lbl.textContent = d.gHelp;
+  }
+  if (gestureGuide) gestureGuide.setDict(d);
+}
+
+function setupPureGestureGuide() {
+  if (!pureMode) return;
+  const root = $('gestureGuide');
+  const canvas = $('gestureGuideCanvas');
+  if (!root || !canvas) return;
+  gestureGuide = new GestureGuide({
+    root,
+    canvas,
+    titleEl: $('gestureGuideTitle'),
+    openEl: $('gestureGuideOpen'),
+    fistEl: $('gestureGuideFist'),
+    closeBtn: $('gestureGuideClose'),
+  });
+  gestureGuide.setDict(pureDict());
+  const help = $('pureGestureHelp');
+  if (help) {
+    help.hidden = false;
+    help.addEventListener('click', () => gestureGuide.open());
+  }
+  const closeBtn = $('gestureGuideClose');
+  if (closeBtn) closeBtn.addEventListener('click', () => gestureGuide.close());
+  root.addEventListener('click', (e) => {
+    if (e.target === root) gestureGuide.close();
+  });
 }
 
 // ------------------------------------------------------------------ 界面初始化
@@ -2096,6 +2158,7 @@ function bindEvents() {
     // 纯享模式：只保留「空格 聚散」「R 重置视角」，其余快捷键一律无效
     if (pureMode) {
       if (e.key === 'Escape') {
+        if (gestureGuide && gestureGuide.isOpen()) { gestureGuide.close(); return; }
         const lb = $('photoLightbox');
         if (lb && !lb.hidden) { closePhotoPreview(); return; }
         if (gestureOn) { stopGesture(); return; }
@@ -2104,6 +2167,7 @@ function bindEvents() {
       }
       if (e.code === 'Space') {
         e.preventDefault();
+        if (gestureGuide && gestureGuide.isOpen()) return;
         toggleScatter();
         return;
       }
@@ -2233,6 +2297,7 @@ async function boot() {
     updateScatterUI();
     setupPureMusic();
     setupPureLang();
+    setupPureGestureGuide();
     syncGestureButtons();
     setupPurePhotoPreview();
 
@@ -2251,7 +2316,11 @@ async function boot() {
     }
 
     status('Lighting up the Christmas tree…', 78);
-    // 开场：先以星云形态散开，再聚合成树
+    // 等 LOGO 点云就绪（本地图片，通常几十毫秒；最多等 500ms），保证开场散开态直接是 Daylight LOGO
+    if (stage.logoPromise) {
+      await Promise.race([stage.logoPromise, new Promise((resolve) => { setTimeout(resolve, 500); })]);
+    }
+    // 开场：先以散开的 LOGO 粒子展示，再自动聚合成树
     stage.snapScatter(1);
     scatterState = 1;
     updateScatterUI();
@@ -2283,6 +2352,7 @@ async function boot() {
       scatter: stage ? stage.scatter : null,
       scatterTarget: stage ? stage.scatterTarget : null,
       particles: stage ? stage.count : 0,
+      logoReady: !!(stage && stage.logoReady),
       snow: stage ? stage.snow.geometry.attributes.position.count : 0,
       photos: photos.length,
       music: music ? music.name : null,
@@ -2313,6 +2383,7 @@ async function boot() {
     makeSetupLink,
     setupLink: () => ($('setupLink') ? $('setupLink').value : ''),
     setupLinkApplied: () => setupLinkApplied,
+    gestureGuideOpen: () => !!(gestureGuide && gestureGuide.isOpen()),
   };
 
   // 首次渲染两帧后收起加载层
@@ -2350,6 +2421,7 @@ async function boot() {
       gesture.stop();
       gestureOn = false;
       $('gestureCard').hidden = true;
+      setGesturePillVisible(false);
       syncGestureButtons();
     }
     // 纯享模式切到后台时暂停内置旋律，回来后再点右下角音符即可继续

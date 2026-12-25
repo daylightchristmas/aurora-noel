@@ -507,6 +507,30 @@ export const PURE_LANGS = {
     ...errKeys('هذا الرابط غير صالح أو يتعذر فتحه الآن', 'تحقق من الاتصال وحاول مرة أخرى، أو اطلب من المرسل رابطًا جديدًا'),
   },
 };
+// 手势玩法指引（纯享页右上角「?」按钮与指引弹窗）各语言文案：gHelp = 标题/按钮，gClose = 关闭
+const GESTURE_HELP_TEXT = {
+  en: ['How it works', 'Close'],
+  zh: ['手势玩法', '关闭'],
+  'zh-Hant': ['手勢玩法', '關閉'],
+  ja: ['ジェスチャーの使い方', '閉じる'],
+  vi: ['Cách dùng cử chỉ', 'Đóng'],
+  fil: ['Paano gamitin', 'Isara'],
+  es: ['Cómo funciona', 'Cerrar'],
+  it: ['Come funziona', 'Chiudi'],
+  fr: ['Comment ça marche', 'Fermer'],
+  de: ['So funktioniert’s', 'Schließen'],
+  pt: ['Como funciona', 'Fechar'],
+  nl: ['Zo werkt het', 'Sluiten'],
+  pl: ['Jak to działa', 'Zamknij'],
+  ru: ['Как это работает', 'Закрыть'],
+  ar: ['كيف يعمل', 'إغلاق'],
+};
+for (const [id, [gHelp, gClose]] of Object.entries(GESTURE_HELP_TEXT)) {
+  if (PURE_LANGS[id]) {
+    PURE_LANGS[id].gHelp = gHelp;
+    PURE_LANGS[id].gClose = gClose;
+  }
+}
 export const PURE_LANG_ORDER = ['en', 'zh', 'zh-Hant', 'ja', 'vi', 'fil', 'es', 'it', 'fr', 'de', 'pt', 'nl', 'pl', 'ru', 'ar'];
 
 export const DEFAULT_CONFIG = {

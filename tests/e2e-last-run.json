@@ -1,9 +1,9 @@
 {
-  "time": "2026-12-25T05:56:47.007Z",
+  "time": "2026-12-25T06:42:14.503Z",
   "base": "http://127.0.0.1:8137/index.html",
   "metrics": {
-    "readyMs": 3602,
-    "headlessFps": 4.5
+    "readyMs": 4129,
+    "headlessFps": 4
   },
   "passed": 51,
   "total": 51,
@@ -12,7 +12,7 @@
     {
       "name": "A1 首屏加载并进入 ready",
       "ok": true,
-      "detail": "3602 ms"
+      "detail": "4129 ms"
     },
     {
       "name": "A2 默认配置正确",
@@ -22,12 +22,12 @@
     {
       "name": "A3 开场星云 → 自动聚合为树",
       "ok": true,
-      "detail": "scatter=0.019707224196062828"
+      "detail": "scatter=0.0197133343825936"
     },
     {
       "name": "A4 鼠标拖拽旋转视角",
       "ok": true,
-      "detail": "theta 0.2636 → -0.8536"
+      "detail": "theta 0.2609 → -0.8564"
     },
     {
       "name": "A5 滚轮缩放",
@@ -42,12 +42,12 @@
     {
       "name": "A7 点击按钮 → 粒子散开",
       "ok": true,
-      "detail": "scatter=0.9118072042372599"
+      "detail": "scatter=0.9021862383820141"
     },
     {
       "name": "A8 空格键 → 重新聚合为树",
       "ok": true,
-      "detail": "scatter=0.01756534117540428"
+      "detail": "scatter=0.017441513696309426"
     },
     {
       "name": "A9 定制面板可打开，包含 5 套主题",
@@ -122,12 +122,12 @@
     {
       "name": "A23 点击存图 → 下载 PNG",
       "ok": true,
-      "detail": "daylight-furniture-20261225-135318.png · 1982 KB"
+      "detail": "daylight-furniture-20261225-143840.png · 1984 KB"
     },
     {
       "name": "A24 S 键导出 PNG",
       "ok": true,
-      "detail": "daylight-furniture-20261225-135323.png · 1981 KB"
+      "detail": "daylight-furniture-20261225-143846.png · 1983 KB"
     },
     {
       "name": "A25 生成分享链接（超短 hash：只写非默认字段，中文文案压缩，不再写 v=1 与默认主题/字号/颜色）",
@@ -197,7 +197,7 @@
     {
       "name": "B7 手势不可用时按钮散开仍正常",
       "ok": true,
-      "detail": "scatter=0.818406594986254"
+      "detail": "scatter=0.8183975648922316"
     },
     {
       "name": "C1 移动端粒子数自动降档 + DPR 封顶",
@@ -212,7 +212,7 @@
     {
       "name": "C3 单指拖动旋转",
       "ok": true,
-      "detail": "theta 0.282 → -0.1605"
+      "detail": "theta 0.2792 → -0.1633"
     },
     {
       "name": "C4 双指张开放大（zoom 减小）",
@@ -222,12 +222,12 @@
     {
       "name": "C5 移动端点击散开",
       "ok": true,
-      "detail": "scatter=0.8595522857444908"
+      "detail": "scatter=0.8595522857444924"
     },
     {
       "name": "C6 移动端面板为底部抽屉且不超出视口",
       "ok": true,
-      "detail": "{\"x\":8,\"y\":178.34051513671875,\"width\":374,\"height\":658.3125}"
+      "detail": "{\"x\":8,\"y\":177.6875,\"width\":374,\"height\":658.3125}"
     },
     {
       "name": "C7 移动端面板遮罩显示",
