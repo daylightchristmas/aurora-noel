@@ -378,7 +378,7 @@ async function setRange(page, selector, value) {
       const mod = await import('./js/gestures.js');
       const P = (x, y, z = 0) => ({ x, y, z });
       const base = Array.from({ length: 21 }, () => P(0.5, 0.5, 0));
-      // 拇指食指张开比「7」
+      // 掌心向前张开手掌（本页喂未镜像原始帧，真实右手在 MediaPipe 里标为 Left）
       const open = base.map((p) => ({ ...p }));
       open[0] = P(0.5, 0.95);
       open[1] = P(0.40, 0.88); open[2] = P(0.33, 0.82); open[3] = P(0.27, 0.78); open[4] = P(0.21, 0.74);
@@ -386,15 +386,6 @@ async function setRange(page, selector, value) {
       open[9] = P(0.50, 0.70); open[10] = P(0.50, 0.59); open[11] = P(0.50, 0.51); open[12] = P(0.50, 0.42);
       open[13] = P(0.55, 0.72); open[14] = P(0.56, 0.62); open[15] = P(0.57, 0.55); open[16] = P(0.58, 0.47);
       open[17] = P(0.60, 0.76); open[18] = P(0.62, 0.68); open[19] = P(0.64, 0.62); open[20] = P(0.66, 0.56);
-      // 捏合 🤏（拇指尖与食指尖贴近）
-      const pinch = base.map((p) => ({ ...p }));
-      pinch[0] = P(0.5, 0.92);
-      pinch[1] = P(0.44, 0.84); pinch[2] = P(0.46, 0.80); pinch[3] = P(0.48, 0.80); pinch[4] = P(0.49, 0.85);
-      pinch[5] = P(0.45, 0.72); pinch[6] = P(0.46, 0.80); pinch[7] = P(0.47, 0.84); pinch[8] = P(0.48, 0.86);
-      pinch[9] = P(0.50, 0.70); pinch[10] = P(0.50, 0.80); pinch[11] = P(0.50, 0.84); pinch[12] = P(0.50, 0.86);
-      pinch[13] = P(0.55, 0.72); pinch[14] = P(0.55, 0.80); pinch[15] = P(0.54, 0.84); pinch[16] = P(0.53, 0.86);
-      pinch[17] = P(0.59, 0.76); pinch[18] = P(0.59, 0.82); pinch[19] = P(0.58, 0.85); pinch[20] = P(0.57, 0.87);
-      // 半开（拇指食指距离在中间区间）
       // 握拳（四指收拢，拇指贴在食指旁）
       const fist = base.map((p) => ({ ...p }));
       fist[0] = P(0.5, 0.92);
@@ -403,13 +394,14 @@ async function setRange(page, selector, value) {
       fist[9] = P(0.50, 0.70); fist[10] = P(0.50, 0.80); fist[11] = P(0.50, 0.84); fist[12] = P(0.50, 0.86);
       fist[13] = P(0.55, 0.72); fist[14] = P(0.55, 0.80); fist[15] = P(0.54, 0.84); fist[16] = P(0.53, 0.86);
       fist[17] = P(0.59, 0.76); fist[18] = P(0.59, 0.82); fist[19] = P(0.58, 0.85); fist[20] = P(0.57, 0.87);
-      // 标准「7」：只有食指伸直，其余三指收拢，拇指张开（拇食指距离中等）
-      const seven = fist.map((p) => ({ ...p }));
-      seven[4] = P(0.36, 0.80);
-      seven[6] = P(0.46, 0.72); seven[7] = P(0.46, 0.66); seven[8] = P(0.45, 0.60);
-      return { open: mod.classifyHand(open), pinch: mod.classifyHand(pinch), fist: mod.classifyHand(fist), seven: mod.classifyHand(seven) };
+      return {
+        open: mod.classifyHand(open, 1, 'Left'),
+        back: mod.classifyHand(open, 1, 'Right'),
+        fist: mod.classifyHand(fist, 1, 'Left'),
+        fistBack: mod.classifyHand(fist, 1, 'Right'),
+      };
     });
-    check('B1 手势分类器：张开手掌/比 7→open / 捏合/握拳→fist', cls.open === 'open' && cls.seven === 'open' && cls.pinch === 'fist' && cls.fist === 'fist', JSON.stringify(cls));
+    check('B1 手势分类器：掌心向前张开手掌→open / 手背朝镜头→none / 握拳（正反）→fist', cls.open === 'open' && cls.back === 'none' && cls.fist === 'fist' && cls.fistBack === 'fist', JSON.stringify(cls));
     await context.close();
   }
 

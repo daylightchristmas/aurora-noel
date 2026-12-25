@@ -6,10 +6,10 @@ import {
   BGM_TRACKS, BGM_ORDER, PURE_LANGS, PURE_LANG_ORDER,
   MAX_PHOTOS, MAX_LEN,
   sanitizeConfig, encodeShareConfig, decodeSharePayload, compactPhotoToToken, hexToRgba, normalizeHex, clamp,
-} from './config.js?v=20261225b';
+} from './config.js?v=20261225c';
 import { AuroraStage } from './stage.js';
-import { GestureController } from './gestures.js?v=20261225b';
-import { GestureGuide } from './gesture-guide.js?v=20261225b';
+import { GestureController } from './gestures.js?v=20261225c';
+import { GestureGuide } from './gesture-guide.js?v=20261225c';
 import { ChimePlayer } from './chimes.js';
 import {
   SHARE_OWNER, SHARE_REPO,
@@ -1742,7 +1742,7 @@ function syncGestureButtons() {
   }
 
   const tip = $('gestureTip');
-  if (tip) tip.textContent = pureMode ? pureDict().gestureTip : '🤏 捏合变树 · 拇指食指张开比 7 变 LOGO';
+  if (tip) tip.textContent = pureMode ? pureDict().gestureTip : '✋ 掌心向前张开手掌散开 · ✊ 握拳聚合';
   const stopBtn = $('btnGestureStop');
   if (stopBtn) {
     if (pureMode) {
@@ -1785,7 +1785,7 @@ function onGestureState(state) {
   if (card.hidden) card.hidden = false;
 
   if (state === 'open') {
-    const msg = gestureMsg('gOpen', '拇指食指张开（比 7）· 变 LOGO');
+    const msg = gestureMsg('gOpen', '✋ 张开手掌 · 散开');
     setGestureBadge(msg, 'open');
     gestureRecognized = true;
     if (scatterState !== 1) {
@@ -1793,7 +1793,7 @@ function onGestureState(state) {
       showToast((pureMode ? '' : '已识别 · ') + msg, 1500);
     }
   } else if (state === 'fist') {
-    const msg = gestureMsg('gFist', '🤏 捏合 · 变树');
+    const msg = gestureMsg('gFist', '✊ 握拳 · 聚合');
     setGestureBadge(msg, 'fist');
     gestureRecognized = true;
     if (scatterState !== 0) {
@@ -1801,7 +1801,7 @@ function onGestureState(state) {
       showToast((pureMode ? '' : '已识别 · ') + msg, 1500);
     }
   } else if (state === 'unclear') {
-    setGestureBadge(gestureMsg('gUnclear', '识别中 · 请正对镜头捏合或张开拇指食指（比 7）'), 'idle');
+    setGestureBadge(gestureMsg('gUnclear', '识别中 · 请将掌心朝向镜头，张开手掌或握拳'), 'idle');
   } else if (state === 'nohand') {
     setGestureBadge(gestureMsg('gNoHand', '未检测到手 · 把手放进画面'), 'idle');
   } else if (state === 'starting') {
@@ -1817,7 +1817,7 @@ function ensureGesture() {
     onReady: () => {
       if (!gestureOn) return;
       setGestureBadge(gestureMsg('gNoHand', '把一只手掌放进画面'), 'idle');
-      showToast(pureMode ? pureDict().gReady : '手势识别已开启 · 捏合变树，比 7 变 LOGO', 3200);
+      showToast(pureMode ? pureDict().gReady : '手势识别已开启 · 掌心向前张开手掌散开，握拳聚合', 3600);
       // 相机已开但一直没识别到手势时，提醒一次（不常驻，不挡画面）
       setTimeout(() => {
         if (!gestureOn || gestureRecognized) return;

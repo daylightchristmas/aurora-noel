@@ -1,7 +1,6 @@
 // 极光圣诞树 · 摄像头手势识别（MediaPipe HandLandmarker，本地资源）
-// 简化动作（以拇指 + 食指为主，兼容旧手势）：
-//   捏合 🤏 / 握拳 → 聚成树（内部状态 fist）
-//   拇指食指张开比「7」/ 张开手掌 → 散成 LOGO（内部状态 open）
+// 两个动作：掌心正对镜头张开手掌 = 散成 LOGO（内部状态 open）；握拳 = 聚成树（内部状态 fist）。
+// 张开手掌必须「掌心向前」（手背朝镜头不算），握拳不限正反。
 // 所有画面仅在本机浏览器内实时分析，不录制、不上传。
 
 const VISION_URL = new URL('../vendor/mediapipe/vision_bundle.mjs', import.meta.url).href;
@@ -9,18 +8,17 @@ const WASM_DIR = new URL('../vendor/mediapipe/wasm/', import.meta.url).href;
 const MODEL_URL = new URL('../vendor/mediapipe/hand_landmarker.task', import.meta.url).href;
 
 /**
- * 从 21 个关键点里提取两个稳定特征（与手离镜头远近、手掌旋转无关）：
- *   ratio = 拇指尖(4)–食指尖(8) 距离 / 手掌宽度（食指根 5 – 小指根 17，退化时用 0–9）
- *   ext   = 四指中伸直的手指数（指尖离手腕明显比近端指节远）
- *   idxExt= 食指是否伸直（用于识别比「7」）
+ * 从 21 个关键点提取稳定特征（与手离镜头远近无关）：
+ *   ext        = 四指中伸直的手指数（指尖离手腕明显比近端指节远、也离掌指关节更远）
+ *   palmFacing = 掌心是否朝向镜头（由手腕-食指根-小指根构成的掌面法线方向判定；
+ *                MediaPipe 的左右手标签按「自拍镜像画面」训练，本页喂的是原始未镜像帧，
+ *                所以原始帧里真实右手会被标为 Left，据此换算掌心朝向）
  * aspect = 画面宽高比（x/y 归一化尺度不同，做各向异性校正）
  */
-export function handMetrics(lm, aspect = 1) {
+export function handMetrics(lm, aspect = 1, handedness = '') {
   if (!lm || lm.length < 21) return null;
   const d = (a, b) => Math.hypot((a.x - b.x) * aspect, a.y - b.y);
-  const gap = d(lm[4], lm[8]);
   const palm = Math.max(d(lm[5], lm[17]), d(lm[0], lm[9]), 1e-6);
-  const ratio = gap / palm;
   const fingers = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]];
   let ext = 0;
   let idxExt = false;
@@ -31,23 +29,34 @@ export function handMetrics(lm, aspect = 1) {
       if (i === 0) idxExt = true;
     }
   });
-  return { ratio, ext, idxExt, palm, gap };
+
+  // 掌面法线（z 分量）：v1 = 手腕→食指根，v2 = 手腕→小指根，Nz = v1 × v2
+  const v1x = (lm[5].x - lm[0].x) * aspect;
+  const v1y = lm[5].y - lm[0].y;
+  const v2x = (lm[17].x - lm[0].x) * aspect;
+  const v2y = lm[17].y - lm[0].y;
+  const nz = v1x * v2y - v1y * v2x;
+  const area = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y);
+  const facing = area > 1e-9 ? nz / area : 0; // sin(夹角)，>0.25 说明掌面明显朝向镜头或背离镜头
+  let palmFacing;
+  if (handedness === 'Left') palmFacing = facing > 0.25; // 原始帧里的 Left = 真实右手：掌心向前时法线为正
+  else if (handedness === 'Right') palmFacing = facing < -0.25; // 原始帧里的 Right = 真实左手
+  else palmFacing = Math.abs(facing) > 0.25; // 左右手标签缺失时放宽，只要手是摊开正对镜头即可
+  return { ext, idxExt, palm, gap: d(lm[4], lm[8]), facing, palmFacing };
 }
 
 /**
- * 判定尽量宽松、不留死区：只要画面里检测到手，就一定会归到「树」或「LOGO」之一。
- *   - 捏合（拇食指靠拢，ratio ≤ 0.5）→ 'fist'（聚成树）
- *   - 握拳 / 四指收拢且食指未伸直 → 'fist'（聚成树，兼容旧握拳习惯）
- *   - 其余（食指伸直 = 比「7」/ 多指张开 / 张开手掌）→ 'open'（散成 LOGO）
+ * 判定：
+ *   - 握拳：四指里 3 根以上收拢（ext ≤ 1）→ 'fist'（聚成树），正反面都认
+ *   - 掌心向前张开手掌：四指里 3 根以上伸直（ext ≥ 3）且掌心朝向镜头 → 'open'（散成 LOGO）
+ *   - 其余（手背朝镜头张开、半握、比 3 等）→ 'none'，保持上一次状态不切换
  */
-export const PINCH_MAX = 0.5;
-export const OPEN_MIN = 0.5;
-export function classifyHand(lm, aspect = 1) {
-  const m = handMetrics(lm, aspect);
+export function classifyHand(lm, aspect = 1, handedness = '') {
+  const m = handMetrics(lm, aspect, handedness);
   if (!m) return 'none';
-  if (m.ratio <= PINCH_MAX) return 'fist';
-  if (!m.idxExt && m.ext <= 1) return 'fist';
-  return 'open';
+  if (m.ext <= 1) return 'fist';
+  if (m.ext >= 3 && m.palmFacing) return 'open';
+  return 'none';
 }
 
 export class GestureController {
@@ -187,7 +196,9 @@ export class GestureController {
     if (res && res.landmarks && res.landmarks.length > 0) {
       hasHand = true;
       const aspect = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 1;
-      label = classifyHand(res.landmarks[0], aspect);
+      const hs = (res.handednesses || res.handedness || [])[0];
+      const hd = hs && hs[0] ? (hs[0].categoryName || '') : '';
+      label = classifyHand(res.landmarks[0], aspect, hd);
     } else {
       label = 'nohand';
     }

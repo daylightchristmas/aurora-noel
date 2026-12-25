@@ -1,5 +1,5 @@
 // 纯享页 · 手势玩法指引（3D 粒子模拟动画）
-// 模拟：拇指食指张开比「7」→ 圣诞树散成 LOGO 粒子；拇指食指捏合 → 粒子聚回圣诞树。
+// 模拟：掌心向前张开手掌 → 圣诞树散成 LOGO 粒子；握拳 → 粒子聚回圣诞树。
 // 用纯 Canvas 2D + 手写透视投影实现（不额外占用 WebGL 上下文），只在指引弹窗打开时运行。
 
 const TAU = Math.PI * 2;
@@ -128,8 +128,8 @@ export class GestureGuide {
     const strip = (s, fb) => (typeof s === 'string' && s.replace(/^[^\p{L}\p{N}]+/u, '').trim()) || fb;
     if (this.titleEl) this.titleEl.textContent = help;
     // 步骤文案用现成的 15 语言 gOpen / gFist（去掉开头的 emoji，弹窗里用单独的大手掌图标）
-    if (this.openEl) this.openEl.textContent = strip(d.gOpen, 'Open thumb & index (7) · Logo');
-    if (this.fistEl) this.fistEl.textContent = strip(d.gFist, 'Pinch · Tree');
+    if (this.openEl) this.openEl.textContent = strip(d.gOpen, 'Open palm · Scatter');
+    if (this.fistEl) this.fistEl.textContent = strip(d.gFist, 'Fist · Gather');
     if (this.closeBtn) {
       this.closeBtn.setAttribute('aria-label', d.gClose || 'Close');
       this.closeBtn.title = d.gClose || 'Close';
