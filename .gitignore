@@ -20,3 +20,5 @@ screenshots/*
 
 # 临时安装的 Playwright 验收依赖
 .tmp_pw/
+.tmp_online_shots/
+.tmp_relay/
