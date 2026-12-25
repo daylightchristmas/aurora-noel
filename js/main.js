@@ -1842,7 +1842,8 @@ function toggleGesture() {
 function syncPhotoLightboxUI() {
   const lb = $('photoLightbox');
   if (!lb) return;
-  const d = pureDict();
+  // 纯享页跟随 15 种界面语言；编辑版用中文提示
+  const d = pureMode ? pureDict() : { photoAlt: '照片预览', photoHint: '点击空白处或按 Esc 关闭', photoClose: '关闭照片预览' };
   const img = $('photoLightboxImg');
   if (img) img.alt = d.photoAlt;
   const hint = $('photoLightboxHint');
@@ -1853,7 +1854,6 @@ function syncPhotoLightboxUI() {
 }
 
 function openPhotoPreview(index) {
-  if (!pureMode) return;
   const url = photos[index];
   if (!url) return;
   const lb = $('photoLightbox');
@@ -1875,7 +1875,7 @@ function closePhotoPreview() {
 }
 
 function setupPurePhotoPreview() {
-  if (!pureMode) return;
+  // 编辑版与纯享版都支持：轻点树上的照片挂饰即可放大预览（拖拽旋转 / 双指缩放不触发）
   const sceneEl = $('scene');
   let down = null;
   let hoverRaf = 0;
@@ -2185,6 +2185,8 @@ function bindEvents() {
 
     const modalOpen = !$('shareModal').hidden;
     if (e.key === 'Escape') {
+      const lbEdit = $('photoLightbox');
+      if (lbEdit && !lbEdit.hidden) { closePhotoPreview(); return; }
       if (modalOpen) { closeShare(); return; }
       if ($('panel').classList.contains('open')) { closePanel(); return; }
       if (gestureOn) { stopGesture(); return; }
@@ -2369,7 +2371,7 @@ async function boot() {
       bgmPlaying: !!(chime && chime.playing),
       lang: pureMode ? pureLang : (config.lang || 'en'),
       gestureOn,
-      photoPreview: !!(pureMode && $('photoLightbox') && !$('photoLightbox').hidden),
+      photoPreview: !!($('photoLightbox') && !$('photoLightbox').hidden),
       dpr: stage ? stage.dpr : 0,
       qualityDrops: stage ? stage._dprDrops : 0,
       size: [window.innerWidth, window.innerHeight],
