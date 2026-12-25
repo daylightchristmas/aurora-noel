@@ -50,6 +50,9 @@ async function getState(page) {
   return page.evaluate(() => window.__AURORA__.getState());
 }
 async function waitTree(page, timeout = 16000) {
+  // 进入页面默认停在 LOGO 散开态（不自动变形），需要树时先点一次按钮让它聚合成树
+  const t = await page.evaluate(() => window.__AURORA__ && window.__AURORA__.getState().scatterTarget);
+  if (t === 1) await page.click('#btnScatter');
   await page.waitForFunction(() => {
     const s = window.__AURORA__ && window.__AURORA__.getState();
     return s && s.scatterTarget === 0 && s.scatter < 0.02;
@@ -99,9 +102,12 @@ async function setRange(page, selector, value) {
     check('A2 默认配置正确', s.theme === 'aurora' && s.font === 'serif' && s.fontSize === 50 && s.particles === 24000,
       `theme=${s.theme} font=${s.font} size=${s.fontSize} particles=${s.particles} snow=${s.snow}`);
 
+    await sleep(2200);
+    s = await getState(page);
+    const stayScatter = s.scatterTarget === 1 && s.scatter > 0.9;
     await waitTree(page);
     s = await getState(page);
-    check('A3 开场星云 → 自动聚合为树', s.scatterTarget === 0 && s.scatter < 0.02, `scatter=${s.scatter}`);
+    check('A3 进入页面保持 LOGO 散开界面不自动变形，点按钮后才聚合成树', stayScatter && s.scatterTarget === 0 && s.scatter < 0.02, `stay=${stayScatter} after=${s.scatter}`);
     await page.screenshot({ path: path.join(SHOTS, '01-desktop-tree.png') });
 
     // 鼠标旋转

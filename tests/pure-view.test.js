@@ -13,6 +13,9 @@ const results = [];
 const check = (name, cond, detail = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
 // 软件渲染下开场「由散开聚成树」的动画帧率偏低，测照片不透明度前先等聚合完成（照片在散开态会淡出）
 const waitGathered = async (pg, timeout = 20000) => {
+  // 页面默认停在 LOGO 散开界面（不自动聚成树）：需要树形态的用例先点一次按钮聚合
+  const t = await pg.evaluate(() => window.__AURORA__ && window.__AURORA__.getState() && window.__AURORA__.getState().scatterTarget).catch(() => null);
+  if (t === 1) await pg.click('#btnScatter').catch(() => {});
   await pg.waitForFunction(() => window.__AURORA__ && window.__AURORA__.getState().scatter < 0.03, null, { timeout }).catch(() => {});
   await pg.waitForTimeout(350);
 };
@@ -223,12 +226,16 @@ async function measureAudio(page, ms = 1500) {
     && !vis.overlap.musicGesture && !vis.overlap.toolsGreet && !vis.overlap.toolsScatter && !vis.overlap.brandTools,
     JSON.stringify({ rT, rM, rG, overlap: vis.overlap, greetTop: Math.round(vis.r.greet.t), vw: vis.vw }));
 
-  // 交互：按钮散开
+  // 交互：进入页面默认保持 LOGO 散开界面，点按钮才聚合成树
+  const cInit = await cp.evaluate(() => { const s = window.__AURORA__.getState(); return { target: s.scatterTarget, scatter: s.scatter }; });
+  await cp.waitForTimeout(1800);
+  const cStay = await cp.evaluate(() => { const s = window.__AURORA__.getState(); return { target: s.scatterTarget, scatter: s.scatter }; });
+  check('C5 客户打开纯享页保持 LOGO 散开界面不自动变形', cInit.target === 1 && cStay.target === 1 && cStay.scatter > 0.9, JSON.stringify({ cInit, cStay }));
   await cp.click('#btnScatter');
-  await cp.waitForFunction(() => window.__AURORA__.getState().scatterTarget === 1, null, { timeout: 10000 });
-  await cp.waitForTimeout(2500);
-  await cp.screenshot({ path: path.join(OUT, '28-pure-customer-scattered.png') });
-  check('C5 客户可点击按钮让粒子散开', true);
+  await cp.waitForFunction(() => window.__AURORA__.getState().scatterTarget === 0 && window.__AURORA__.getState().scatter < 0.05, null, { timeout: 15000 }).catch(() => {});
+  await cp.waitForTimeout(600);
+  await cp.screenshot({ path: path.join(OUT, '28-pure-customer-gathered.png') });
+  check('C5b 点击按钮后粒子聚合成树', await cp.evaluate(() => { const s = window.__AURORA__.getState(); return s.scatterTarget === 0 && s.scatter < 0.05; }));
   await cp.waitForFunction(() => window.__AURORA__.getState().bgmPlaying === true, null, { timeout: 8000 }).catch(() => {});
   await cp.waitForFunction(() => getComputedStyle(document.querySelector('#pureMusic .pt-slash')).opacity === '0', null, { timeout: 5000 }).catch(() => {});
   const cBgmOn = await cp.evaluate(() => ({ playing: window.__AURORA__.getState().bgmPlaying, label: document.getElementById('pureMusicLabel').textContent, cls: document.getElementById('pureMusic').className, slash: getComputedStyle(document.querySelector('#pureMusic .pt-slash')).opacity }));
@@ -314,8 +321,10 @@ async function measureAudio(page, ms = 1500) {
   // 焦点若还在音符按钮上，空格会按原生语义激活该按钮；先移开焦点再测空格聚散
   await cp.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
   await cp.keyboard.press('Space');
+  await cp.waitForFunction(() => window.__AURORA__.getState().scatterTarget === 1, null, { timeout: 10000 });
+  await cp.keyboard.press('Space');
   await cp.waitForFunction(() => window.__AURORA__.getState().scatterTarget === 0, null, { timeout: 10000 });
-  check('C6 空格键可让粒子聚合回树', true);
+  check('C6 空格键可切换散开 / 聚合回树', true);
 
   // 拖拽旋转
   const th0 = await cp.evaluate(() => window.__AURORA__.getState().view.theta);

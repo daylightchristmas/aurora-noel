@@ -2325,7 +2325,7 @@ async function boot() {
     if (stage.logoPromise) {
       await Promise.race([stage.logoPromise, new Promise((resolve) => { setTimeout(resolve, 500); })]);
     }
-    // 开场：先以散开的 LOGO 粒子展示，再自动聚合成树
+    // 初始：以散开的 LOGO 粒子展示，保持不动，等用户点击后再聚合成树（不自动变形）
     stage.snapScatter(1);
     scatterState = 1;
     updateScatterUI();
@@ -2401,12 +2401,7 @@ async function boot() {
       const loader = $('loader');
       if (loader) loader.classList.add('done');
       if (window.__AURORA_BOOT__) window.__AURORA_BOOT__.ready = true;
-
-      // 开场聚合
-      setTimeout(() => {
-        if (!stage) return;
-        setScatterState(0);
-      }, 1050);
+      // 进入页面后保持初始的 LOGO 散开界面，不自动聚合成树；由用户点击「让星光聚成树」再变形
     });
   });
 
