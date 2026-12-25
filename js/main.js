@@ -6,10 +6,10 @@ import {
   BGM_TRACKS, BGM_ORDER, PURE_LANGS, PURE_LANG_ORDER,
   MAX_PHOTOS, MAX_LEN,
   sanitizeConfig, encodeShareConfig, decodeSharePayload, compactPhotoToToken, hexToRgba, normalizeHex, clamp,
-} from './config.js?v=20261225g';
+} from './config.js?v=20261225h';
 import { AuroraStage } from './stage.js';
-import { GestureController } from './gestures.js?v=20261225g';
-import { GestureGuide } from './gesture-guide.js?v=20261225g';
+import { GestureController } from './gestures.js?v=20261225h';
+import { GestureGuide } from './gesture-guide.js?v=20261225h';
 import { ChimePlayer } from './chimes.js';
 import {
   SHARE_OWNER, SHARE_REPO,
@@ -1696,12 +1696,12 @@ function setGestureBadge(text, state) {
     badge.textContent = starting ? '' : text;
     badge.className = cls;
   }
-  // 纯享页用左下角状态条显示识别状态（不显示摄像头画面，也不挡圣诞树）
+  // 左下角状态条：只在「还没识别成功」时显示（未检测到手 / 识别中），识别成功（张开 / 握拳）后自动消失
   const pill = $('pureGesturePill');
   if (pill) {
     pill.className = 'pure-gesture-pill' + (state === 'open' ? ' state-open' : state === 'fist' ? ' state-fist' : '');
-    // 启动阶段与无文本时隐藏；其余状态（未检测到手 / 识别中 / 张开 / 握拳）显示在左下角
-    pill.hidden = starting || !text;
+    const waiting = state === 'nohand' || state === 'unclear' || state === 'idle';
+    pill.hidden = starting || !text || !waiting;
     const pt = $('pureGesturePillText');
     if (pt) pt.textContent = text || '';
   }
@@ -1795,9 +1795,9 @@ function onGestureState(state) {
     gestureRecognized = true;
     if (scatterState !== 0) setScatterState(0);
   } else if (state === 'unclear') {
-    setGestureBadge(gestureMsg('gUnclear', '识别中 · 请将掌心朝向镜头，张开手掌或握拳'), 'idle');
+    setGestureBadge(gestureMsg('gUnclear', '识别中 · 请将掌心朝向镜头，张开手掌或握拳'), 'unclear');
   } else if (state === 'nohand') {
-    setGestureBadge(gestureMsg('gNoHand', '未检测到手 · 把手放进画面'), 'idle');
+    setGestureBadge(gestureMsg('gNoHand', '未检测到手 · 把手放进画面'), 'nohand');
   } else if (state === 'starting') {
     setGestureBadge('', 'starting');
   }
@@ -1810,7 +1810,7 @@ function ensureGesture() {
     onState: onGestureState,
     onReady: () => {
       if (!gestureOn) return;
-      setGestureBadge(gestureMsg('gNoHand', '把一只手掌放进画面'), 'idle');
+      setGestureBadge(gestureMsg('gNoHand', '把一只手掌放进画面'), 'nohand');
     },
     onError: (err) => {
       console.warn('[gesture]', err);
