@@ -663,9 +663,8 @@ function updateShortTokenState() {
     if ($('setupLinkMeta')) $('setupLinkMeta').hidden = true;
   }
   if (!st) return;
-  st.textContent = token
-    ? `已配置令牌（尾号 ${token.slice(-4)}，只保存在本机浏览器）`
-    : '未配置令牌：粘贴 GitHub 令牌后点「保存并校验」。';
+  // 不驻留「已配置令牌 / 未配置令牌」状态行，只在保存校验时给出临时反馈（错误、校验中、已连接）
+  st.textContent = '';
 }
 
 async function saveShortToken() {
@@ -686,7 +685,7 @@ async function saveShortToken() {
     if (!setShareToken(raw)) { st.textContent = '浏览器不允许写入 localStorage（隐私模式？），令牌无法保存'; return; }
     input.value = '';
     updateShortTokenState();
-    st.textContent = `已连接 ${r.fullName} ✓ 令牌只保存在本机浏览器（尾号 ${raw.slice(-4)}），可以生成短链了`;
+    st.textContent = `已连接 ${r.fullName} ✓`;
     showToast('短链令牌已保存');
   } finally {
     btn.disabled = false;

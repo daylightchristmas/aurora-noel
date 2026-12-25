@@ -288,7 +288,6 @@
           <p class="share-sub-note" id="setupLinkMeta" hidden></p>
           <details class="share-short-setup" id="shortSetup">
             <summary>短链设置（GitHub 令牌）</summary>
-            <p class="share-sub-note">短链会把当前配置与照片（约 420px JPEG，比内联版清晰得多）写成公开仓库 <code>daylightchristmas/aurora-shares</code> 里一个 10 位随机 id 的 JSON（不列目录、无法枚举），客户打开短链时直接从该仓库读取一次，照片不再塞进链接。写入需要一个只对这个仓库有 <strong>Contents: Read and write</strong> 权限的 GitHub fine-grained token：GitHub 右上角头像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token，Repository access 选 <code>Only select repositories → aurora-shares</code>，Permissions → Repository permissions → Contents 选 <strong>Read and write</strong>，生成后粘贴到这里保存。令牌只保存在本机浏览器（localStorage），不写进链接、代码或云端数据。</p>
             <div class="share-link-row">
               <input id="shortToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_… 或 ghp_…" aria-label="GitHub 令牌">
               <button id="shortTokenSave" class="btn-primary" type="button">保存并校验</button>
