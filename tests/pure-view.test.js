@@ -788,7 +788,7 @@ async function measureAudio(page, ms = 1500) {
   await fp.waitForFunction(() => document.getElementById('shortUrl').value.startsWith('http') || /失败|HTTP|无权|无法/.test(document.getElementById('shortMeta').textContent), null, { timeout: 120000 });
   const shortUrl = await fp.inputValue('#shortUrl');
   const shortMeta = await fp.textContent('#shortMeta');
-  const shortRevokeShown = await fp.evaluate(() => !document.getElementById('shortRevoke').hidden);
+  const shortRevokeHidden = await fp.evaluate(() => document.getElementById('shortRevoke').hidden);
   const putReq = fmock.reqs.find((r) => r.method === 'PUT');
   const shortId = (shortUrl.split('#s=')[1] || '').trim();
   const baseF = shortUrl.split('#')[0];
@@ -806,7 +806,7 @@ async function measureAudio(page, ms = 1500) {
     return out;
   }, doc.p) : [];
   check('F7 生成短链：PUT 到 repos/daylightchristmas/aurora-shares/contents/s/<10 位随机 id>.json（带分支与 base64 内容，Authorization 正确）',
-    !!putReq && /^[A-Za-z0-9]{10}$/.test(shortId) && putReq.path === `/repos/daylightchristmas/aurora-shares/contents/s/${shortId}.json` && putReq.auth === `Bearer ${GOOD_TOKEN}` && putBody.branch === 'main' && /^share: /.test(putBody.message || '') && typeof putBody.content === 'string' && Buffer.from(putBody.content, 'base64').toString('utf8') === docText && shortRevokeShown,
+    !!putReq && /^[A-Za-z0-9]{10}$/.test(shortId) && putReq.path === `/repos/daylightchristmas/aurora-shares/contents/s/${shortId}.json` && putReq.auth === `Bearer ${GOOD_TOKEN}` && putBody.branch === 'main' && /^share: /.test(putBody.message || '') && typeof putBody.content === 'string' && Buffer.from(putBody.content, 'base64').toString('utf8') === docText && shortRevokeHidden,
     JSON.stringify({ shortId, path: putReq && putReq.path, branch: putBody.branch, bytes: docText.length }));
   check('F8 云端文档内容正确：配置（主题/文字/字体/旋律/语言）与 6 张 420×420 JPEG 照片全部写入（≤ 520 KB）',
     !!doc && doc.v === 1 && doc.c.theme === 'rose' && doc.c.l1 === '圣诞快乐，阿聪' && doc.c.to === 'Elena' && doc.c.font === 'kai' && doc.c.bgm === 'waltz' && doc.c.lang === 'es'
@@ -940,8 +940,8 @@ async function measureAudio(page, ms = 1500) {
   check('F15 失效提示跟随浏览器语言（en-US → 英文）', enErr.status === 'This greeting link is invalid or expired' && /ask the sender for a new link/.test(enErr.note) && enErr.lang === 'en', JSON.stringify(enErr));
   await enctx.close();
 
-  // 编辑页一键删除云端短链
-  await fp.click('#shortRevoke');
+  // 编辑页一键删除云端短链（按钮已隐藏，逻辑保留，用 DOM click 验证）
+  await fp.evaluate(() => document.getElementById('shortRevoke').click());
   await fp.waitForFunction(() => /已删除|失败|HTTP/.test(document.getElementById('shortMeta').textContent), null, { timeout: 15000 });
   const rev = await fp.evaluate(() => ({ meta: document.getElementById('shortMeta').textContent, url: document.getElementById('shortUrl').value, revokeHidden: document.getElementById('shortRevoke').hidden, shortShare: window.__AURORA__.shortShare(), tokenKept: localStorage.getItem('aurora.share.token') }));
   const delRec = fmock.deletes.find((d) => d.id === shortId);
@@ -1027,7 +1027,7 @@ async function measureAudio(page, ms = 1500) {
   check('G2 未配令牌也能生成短链：仅向共享中转 POST 一次（op=share，无 Authorization，text/plain），拿回 id / 删除密钥并显示短链',
     !!gSharePost && gSharePost.auth === '' && /text\/plain/.test(gSharePost.ct) && rmock.posts.length === 1
     && /^[A-Za-z0-9]{10}$/.test(gId) && gUrl.length <= 70 && gMeta === ''
-    && gState.revokeHidden === false && gState.share && gState.share.via === 'relay' && /^dk-/.test(gState.share.dk || '')
+    && gState.revokeHidden === true && gState.share && gState.share.via === 'relay' && /^dk-/.test(gState.share.dk || '')
     && gSharePost.body.doc.v === 1 && Array.isArray(gSharePost.body.doc.p) && gSharePost.body.doc.p.length === 1 && !!gPhoto && gPhoto.w === 420 && gPhoto.h === 420,
     JSON.stringify({ gUrl, gMeta, share: gState.share && { id: gState.share.id, via: gState.share.via, hasDk: !!gState.share.dk }, photo: gPhoto, posts: rmock.posts.length }));
   await gp.screenshot({ path: path.join(OUT, '40-pure-share-relay.png') });
@@ -1056,8 +1056,8 @@ async function measureAudio(page, ms = 1500) {
     JSON.stringify({ photos: gcust.st.photos, eyebrow: gcust.eyebrow, raw: fmock.reqs.length, errs: g2errs.slice(0, 2) }));
   await g2ctx.close();
 
-  // 删除：凭生成时拿到的 dk，经中转删除，同样不需要令牌
-  await gp.click('#shortRevoke');
+  // 删除：凭生成时拿到的 dk，经中转删除，同样不需要令牌（按钮已隐藏，用 DOM click 验证）
+  await gp.evaluate(() => document.getElementById('shortRevoke').click());
   await gp.waitForFunction(() => /已删除|失败|错误|无法连接/.test(document.getElementById('shortMeta').textContent), null, { timeout: 20000 });
   const gRev = await gp.evaluate(() => ({ meta: document.getElementById('shortMeta').textContent, url: document.getElementById('shortUrl').value, revokeHidden: document.getElementById('shortRevoke').hidden, share: window.__AURORA__.shortShare(), token: localStorage.getItem('aurora.share.token') }));
   const gDelPost = rmock.posts.filter((p) => p.op === 'delete').pop();
@@ -1174,7 +1174,7 @@ async function measureAudio(page, ms = 1500) {
   check('H3 同事端（从配置链接进入）分享弹层只保留「生成分享链接」板块：没有「生成一键配置链接」与「短链设置」，点「生成链接」直接 PUT 云端并得到 #s= 短链',
     !hUi.makeShown && !hUi.setupShown && hUi.createLabel === '生成链接' && hUi.meta === '' && hUi.tokenState === '' && hUi.tokenInput === ''
     && !!hPut && hPut.auth === `Bearer ${SETUP_TOKEN}` && hGen.url === `${baseRoot}#s=${hGen.share && hGen.share.id}`
-    && /^[A-Za-z0-9]{10}$/.test((hGen.share && hGen.share.id) || '') && !hGen.revokeHidden && hGen.meta === ''
+    && /^[A-Za-z0-9]{10}$/.test((hGen.share && hGen.share.id) || '') && hGen.revokeHidden && hGen.meta === ''
     && hGen.token === SETUP_TOKEN && herrs.filter((e) => !/Failed to load resource/.test(e)).length === 0
     && hreqs.every((u) => !u.includes('github_pat_')),
     JSON.stringify({ urlLen: hGen.url.length, meta: hGen.meta, put: !!hPut, errs: herrs.slice(0, 2) }));

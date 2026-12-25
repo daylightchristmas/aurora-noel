@@ -774,7 +774,7 @@ async function createShortShare() {
       const rurl = `${shareBaseUrl()}#s=${rres.id}`;
       shortShare = { id: rres.id, sha: '', dk: rres.dk, url: rurl, included: built.included, via: 'relay' };
       $('shortUrl').value = rurl;
-      $('shortRevoke').hidden = false;
+      $('shortRevoke').hidden = true; // 「删除这条云端短链」入口不再显示
       meta.textContent = ''; // 生成成功后不再显示短链描述行（只保留输入框与按钮）
       showToast('链接已生成 · 点「复制链接」发给客户');
       return;
@@ -789,7 +789,7 @@ async function createShortShare() {
     const url = `${shareBaseUrl()}#s=${id}`;
     shortShare = { id, sha: res.sha || '', url, included: built.included };
     $('shortUrl').value = url;
-    $('shortRevoke').hidden = false;
+    $('shortRevoke').hidden = true; // 「删除这条云端短链」入口不再显示
     meta.textContent = ''; // 生成成功后不再显示短链描述行（只保留输入框与按钮）
     showToast('链接已生成 · 点「复制链接」发给客户');
   } catch (err) {
